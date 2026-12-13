@@ -24,13 +24,13 @@ import { Avatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/c
 import { getChatIdentity, isFounder } from "@/lib/chat-identity";
 
 const fixedRooms = [
-  { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕", demo_members: 120 },
-  { id: "fixed-salidas", name: "🧭 ¿Qué sale hoy? (Salidas y planes)", description: "Ideas de actividades y planes para compartir.", age_group: null, emoji: "🧭", demo_members: 96 },
-  { id: "fixed-aliento", name: "💬 Historias y palabras de aliento", description: "Un espacio amable para escuchar y acompañar.", age_group: null, emoji: "💬", demo_members: 84 },
-  { id: "fixed-musica", name: "🎶 Música, recuerdos y recomendaciones", description: "Canciones, recuerdos y recomendaciones para compartir.", age_group: null, emoji: "🎶", demo_members: 72 },
-  { id: "fixed-age-18", name: "18 a 35 años", description: "Sala habilitada para usuarios de 18 a 35 años.", age_group: "young", emoji: "18", demo_members: 68 },
-  { id: "fixed-age-35", name: "35 a 50 años", description: "Sala habilitada para usuarios de 35 a 50 años.", age_group: "middle", emoji: "35", demo_members: 54 },
-  { id: "fixed-age-50", name: "50 años en adelante", description: "Sala habilitada para usuarios de 50 años en adelante.", age_group: "senior", emoji: "50", demo_members: 41 },
+  { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕" },
+  { id: "fixed-salidas", name: "🧭 ¿Qué sale hoy? (Salidas y planes)", description: "Ideas de actividades y planes para compartir.", age_group: null, emoji: "🧭" },
+  { id: "fixed-aliento", name: "💬 Historias y palabras de aliento", description: "Un espacio amable para escuchar y acompañar.", age_group: null, emoji: "💬" },
+  { id: "fixed-musica", name: "🎶 Música, recuerdos y recomendaciones", description: "Canciones, recuerdos y recomendaciones para compartir.", age_group: null, emoji: "🎶" },
+  { id: "fixed-age-18", name: "18 a 35 años", description: "Sala habilitada para usuarios de 18 a 35 años.", age_group: "young", emoji: "18" },
+  { id: "fixed-age-35", name: "35 a 50 años", description: "Sala habilitada para usuarios de 35 a 50 años.", age_group: "middle", emoji: "35" },
+  { id: "fixed-age-50", name: "50 años en adelante", description: "Sala habilitada para usuarios de 50 años en adelante.", age_group: "senior", emoji: "50" },
 ];
 
 export const Route = createFileRoute("/chats")({
@@ -67,7 +67,6 @@ function Chats() {
       description: string;
       age_group: string | null;
       emoji: string;
-      demo_members: number;
     }>
   >(() => {
     if (typeof window === "undefined") return [];
@@ -284,7 +283,6 @@ function Chats() {
             : roomSuggestion.includes("¿Dónde")
               ? "📍"
               : "💬",
-      demo_members: 1,
     };
     const updated = [...customRooms, next];
     setCustomRooms(updated);
@@ -517,7 +515,7 @@ function Chats() {
                   <p>{r.description}</p>
                   <span className="room-members">
                     <span className="live-dot" />
-                    {r.demo_members} participantes de ejemplo
+                    Sala abierta · +18
                   </span>
                   <span className="text-link">Entrar a la charla →</span>
                 </button>

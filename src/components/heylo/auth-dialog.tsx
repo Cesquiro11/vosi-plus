@@ -13,7 +13,7 @@ function nicknameChatName(chatName:string,name:string){
  return chatName.trim() || name.trim();
 }
 export function AuthDialog({onClose}:{onClose:()=>void}) {
- const {session,suspended}=useSession();const qc=useQueryClient();const [login,setLogin]=useState(false);const [name,setName]=useState('');const [chatName,setChatName]=useState('');const [chatAvatar,setChatAvatar]=useState('');const [dob,setDob]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [ageAccepted,setAgeAccepted]=useState(false);const [sexualAccepted,setSexualAccepted]=useState(false);const [pautasAccepted,setPautasAccepted]=useState(false);const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
+ const {session,suspended}=useSession();const qc=useQueryClient();const [login,setLogin]=useState(false);const [name,setName]=useState('');const [chatName,setChatName]=useState('');const [chatAvatar,setChatAvatar]=useState(chatAvatars[0]?.url??'');const [dob,setDob]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [ageAccepted,setAgeAccepted]=useState(false);const [sexualAccepted,setSexualAccepted]=useState(false);const [pautasAccepted,setPautasAccepted]=useState(false);const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
  async function submit(e:FormEvent){e.preventDefault();setNotice('');
   if(!login){
    const lockUntil=Number(localStorage.getItem('vosi-under18-lock')??'0');
@@ -21,7 +21,6 @@ export function AuthDialog({onClose}:{onClose:()=>void}) {
    const age=ageFromBirth(dob);
    if(age<18){const until=Date.now()+24*60*60*1000;localStorage.setItem('vosi-under18-lock',String(until));setNotice('Debés tener 18 años o más para crear una cuenta. El registro quedó bloqueado temporalmente.');return;}
    if(!ageAccepted||!sexualAccepted||!pautasAccepted){setNotice('Debés aceptar manualmente las tres declaraciones obligatorias.');return;}
-   if(!chatAvatar){setNotice('Elegí uno de los 12 avatares para continuar.');return;}
   }
   setBusy(true);
   try{

@@ -194,7 +194,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   <span className={`room-emoji emoji-${room.id}`}>{room.emoji}</span>
                   <span>
                     <strong>{room.name}</strong>
-                    <small>{room.demo_members} participantes de ejemplo</small>
+                    <small>Sala abierta · +18</small>
                   </span>
                   <ChevronRight size={15} />
                 </Link>

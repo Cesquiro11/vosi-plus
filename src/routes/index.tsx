@@ -322,7 +322,7 @@ function Feed() {
       <div className="feed-end">
         <Heart size={16} />
         <p>Cada historia es una oportunidad para conectar.</p>
-        <small>Estás viendo una comunidad con datos de ejemplo.</small>
+        <small>Comunidad activa de Vosi+.</small>
       </div>
     </>
   );

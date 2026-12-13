@@ -303,7 +303,7 @@ function ProfileEditor() {
   const chatIdentity = getChatIdentity(p.id);
   const founder = isFounder(p.id);
   const [chatName, setChatName] = useState(chatIdentity.nickname);
-  const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar);
+  const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar || chatAvatars[0]?.url || "");
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: p.name,
@@ -380,7 +380,7 @@ function ProfileEditor() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(chatAvatar ? { photo: chatAvatar } : undefined);
+          save.mutate(undefined);
         }}
       >
         <label>
@@ -434,7 +434,6 @@ function ProfileEditor() {
           <div>
             <span>Avatar de chat opcional</span>
             <div className="chat-avatar-options">
-              <button type="button" className={!chatAvatar ? "active" : ""} onClick={() => setChatAvatar("")} aria-label="Usar sin avatar">Sin avatar</button>
               {chatAvatars.map((avatar) => (
                 <button type="button" className={chatAvatar === avatar.url ? "active" : ""} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
                   <img src={avatar.url} alt={avatar.name} />
