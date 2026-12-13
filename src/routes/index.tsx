@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { communityOptions, imageUrl, pageHead, type Community } from "@/lib/heylo-data";
-import { tags, sponsoredAfter } from "@/lib/heylo-rules";
+import { sponsoredAfter } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, Verified, SafetyMenu, PageError, SignedPhoto } from "@/components/heylo/common";
@@ -44,6 +44,9 @@ function Feed() {
   const { active, profile, openAuth, session, requireMember } = useSession();
   const [draft, setDraft] = useState("");
   const [draftTag, setDraftTag] = useState("Charla");
+  useEffect(() => {
+    if (tag === "Frases Célebres") setDraftTag("Frase Célebre / Positiva");
+  }, [tag]);
   const [storyPhoto, setStoryPhoto] = useState<File | null>(null);
   const [storyPreview, setStoryPreview] = useState<string | null>(null);
   const storyPhotoInput = useRef<HTMLInputElement>(null);
@@ -98,7 +101,7 @@ function Feed() {
     onError: () => toast.error("No se pudo publicar tu historia. Intentá de nuevo."),
   });
   let stories = data.stories.filter((s) => {
-    if (!tag || tag === "Todos") return true;
+    if (!tag || tag === "Todos" || tag === "Muro") return true;
     if (tag === "Frases Célebres") return s.tag === "Frase Célebre / Positiva";
     return s.tag === tag;
   });
@@ -150,7 +153,7 @@ function Feed() {
       <div className="feed-title-actions">
           <button
             type="button"
-            className="secondary-button invite-button w-full sm:w-auto"
+            className="secondary-button invite-button w-full sm:w-auto px-4 py-2.5 text-xs sm:text-sm"
             onClick={async () => {
               try {
                 await shareVosi();
@@ -220,12 +223,8 @@ function Feed() {
                 value={draftTag}
                 onChange={(e) => setDraftTag(e.target.value)}
               >
-                {tags
-                  .slice(1)
-                  .filter((tagName) => tagName !== "Frases Célebres")
-                  .map((tagName) => (
-                    <option key={tagName}>{tagName}</option>
-                  ))}
+                <option value="Charla">Charla</option>
+                <option value="Frase Célebre / Positiva">Frases Célebres</option>
               </select>
             )}
             <button
@@ -247,16 +246,20 @@ function Feed() {
       </section>
       <div className="feed-controls">
         <div className="filter-chips" role="group" aria-label="Filtrar historias">
-          {tags.map((t) => (
-            <Link
-              key={t}
-              to="/"
-              search={(prev) => ({ ...prev, tag: t === "Todos" ? undefined : t })}
-              className={`filter-chip ${(!tag && t === "Todos") || tag === t ? "active" : ""}`}
-            >
-              {t === "Todos" && <Sparkles size={13} />} {t}
-            </Link>
-          ))}
+          <Link
+            to="/"
+            search={(prev) => ({ ...prev, tag: undefined })}
+            className={`filter-chip ${!tag || tag === "Muro" ? "active" : ""}`}
+          >
+            <Sparkles size={13} /> Muro
+          </Link>
+          <Link
+            to="/"
+            search={(prev) => ({ ...prev, tag: "Frases Célebres" })}
+            className={`filter-chip ${tag === "Frases Célebres" ? "active" : ""}`}
+          >
+            Frases Célebres
+          </Link>
         </div>
         <div className="feed-sort">
           <span>{stories.length} historias para descubrir</span>

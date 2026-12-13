@@ -50,14 +50,15 @@ export function isFounder(userId?: string) {
 }
 
 export async function shareVosi() {
+  const url = "https://vosi-plus.vercel.app";
   const shareData = {
     title: "Vosi+",
-    text: "Sumate a Vosi+, un lugar para conectar y compartir buenas charlas: https://vosi-plus.vercel.app",
-    url: "https://vosi-plus.vercel.app",
+    text: "💬 Te invito a Vosi+, una comunidad 100% gratuita (+18) para charlar, conocer gente nueva y compartir buenas historias. ¡Sumate acá!",
+    url,
   };
   if (navigator.share) {
     await navigator.share(shareData);
   } else {
-    await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+    await navigator.clipboard.writeText(`${shareData.text} ${url}`);
   }
 }

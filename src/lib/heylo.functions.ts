@@ -2,6 +2,15 @@ import { createServerFn } from '@tanstack/react-start';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
+export function getVosiRegistrationFields(birthDate:string,avatar:string){
+  const birth = new Date(`${birthDate}T12:00:00`);
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  if(today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
+  const ageGroup = age <= 35 ? 'young' : age <= 50 ? 'middle' : 'senior';
+  return { age, ageGroup, avatar };
+}
+
 const fixedRooms = [
   { id: 'fixed-cafe', name: '☕ Café y charla libre', description: 'Charlas abiertas para conocerse sin apuro.', age_group: null, emoji: '☕', demo_members: 120 },
   { id: 'fixed-salidas', name: '🧭 ¿Qué sale hoy? (Salidas y planes)', description: 'Ideas de actividades y planes para compartir.', age_group: null, emoji: '🧭', demo_members: 96 },

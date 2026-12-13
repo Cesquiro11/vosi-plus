@@ -380,7 +380,7 @@ function ProfileEditor() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(undefined);
+          save.mutate(chatAvatar ? { photo: chatAvatar } : undefined);
         }}
       >
         <label>
@@ -449,7 +449,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          className="secondary-button invite-button"
+          className="secondary-button invite-button px-4 py-2.5 text-xs sm:text-sm"
           onClick={async () => {
             try {
               await shareVosi();
