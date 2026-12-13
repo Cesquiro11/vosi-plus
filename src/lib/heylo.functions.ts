@@ -2,12 +2,22 @@ import { createServerFn } from '@tanstack/react-start';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
+const fixedRooms = [
+  { id: 'fixed-cafe', name: '☕ Café y charla libre', description: 'Charlas abiertas para conocerse sin apuro.', age_group: null, emoji: '☕', demo_members: 120 },
+  { id: 'fixed-salidas', name: '🧭 ¿Qué sale hoy? (Salidas y planes)', description: 'Ideas de actividades y planes para compartir.', age_group: null, emoji: '🧭', demo_members: 96 },
+  { id: 'fixed-aliento', name: '💬 Historias y palabras de aliento', description: 'Un espacio amable para escuchar y acompañar.', age_group: null, emoji: '💬', demo_members: 84 },
+  { id: 'fixed-musica', name: '🎶 Música, recuerdos y recomendaciones', description: 'Canciones, recuerdos y recomendaciones para compartir.', age_group: null, emoji: '🎶', demo_members: 72 },
+  { id: 'fixed-age-18', name: '18 a 35 años', description: 'Sala habilitada para usuarios de 18 a 35 años.', age_group: 'young', emoji: '18', demo_members: 68 },
+  { id: 'fixed-age-35', name: '35 a 50 años', description: 'Sala habilitada para usuarios de 35 a 50 años.', age_group: 'middle', emoji: '35', demo_members: 54 },
+  { id: 'fixed-age-50', name: '50 años en adelante', description: 'Sala habilitada para usuarios de 50 años en adelante.', age_group: 'senior', emoji: '50', demo_members: 41 },
+];
+
 const emptyCommunity = () => ({
   people: [],
   profiles: [],
   stories: [],
   venues: [],
-  rooms: [],
+  rooms: fixedRooms,
 });
 
 export const getCommunity = createServerFn({ method: 'GET' }).handler(async () => {
@@ -37,18 +47,20 @@ export const getCommunity = createServerFn({ method: 'GET' }).handler(async () =
 
     const [people, profiles, stories, venues, rooms] = await Promise.all([
       client.from('demo_profiles').select('*').limit(30),
-      client.from('profiles').select('id,name,age,city,bio,intention,photo,verified').limit(100),
+      client.from('profiles').select('*').limit(100),
       client.from('stories').select('*').order('created_at', { ascending: false }).limit(50),
       client.from('venues').select('*').limit(30),
       client.from('rooms').select('*').limit(20),
     ]);
 
+    const remoteRooms = rooms.error ? [] : rooms.data ?? [];
+    const fixedIds = new Set(fixedRooms.map((room) => room.id));
     return {
       people: people.error ? [] : people.data ?? [],
       profiles: profiles.error ? [] : profiles.data ?? [],
       stories: stories.error ? [] : stories.data ?? [],
       venues: venues.error ? [] : venues.data ?? [],
-      rooms: rooms.error ? [] : rooms.data ?? [],
+      rooms: [...fixedRooms, ...remoteRooms.filter((room) => !fixedIds.has(room.id))],
     };
   } catch (error) {
     console.error('[Community] Supabase no disponible; se muestra el estado vacío.', error);

@@ -83,6 +83,7 @@ function Chats() {
   const photoInput = useRef<HTMLInputElement>(null);
   const messageEnd = useRef<HTMLDivElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const uid = session?.user.id;
   const chatIdentity = getChatIdentity(uid);
   const roomsTab = tab !== "directos";
   const fixedIds = new Set(fixedRooms.map((room) => room.id));
@@ -95,7 +96,6 @@ function Chats() {
   const allowed =
     !!room && (room.age_group === null || room.age_group === ageRoom(profile?.age ?? 0));
   const selectedPeer = data.profiles.find((p) => p.id === peer);
-  const uid = session?.user.id;
   const roomsMessages = useQuery({
     queryKey: ["room-messages", roomId, uid],
     enabled: active && allowed && roomsTab && !roomId?.startsWith("custom-"),
@@ -361,7 +361,9 @@ function Chats() {
                           : mine
                             ? "Vos"
                             : (author?.name.split(" ")[0] ?? "Una amistad")}
-                        {roomsTab && chatIdentity.avatar && <span> {chatIdentity.avatar}</span>}
+                        {mine && roomsTab && chatIdentity.avatar && (
+                          <img className="chat-avatar-mini" src={chatIdentity.avatar} alt="Avatar ilustrado de chat" />
+                        )}
                         {roomsTab && isFounder(mine ? uid : m.user_id ?? undefined) && <small className="founder-inline">🏅 Miembro Fundador</small>}
                         {demoProfileId && <small> · ejemplo</small>}
                       </strong>

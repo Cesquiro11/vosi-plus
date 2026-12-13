@@ -1,7 +1,7 @@
 export const tags = ['Todos', 'Charla', 'Vivencias', 'Palabras de aliento', 'Frase Célebre / Positiva', 'Frases Célebres', 'Salidas y Grupos'];
 export const intentions = ['Solo charlar', 'Amistad', 'Grupos y Salidas', 'Citas'];
 export const guidelines = ['Respeto mutuo y cero discriminación.', 'No compartir imágenes íntimas o sexuales ni datos de terceros sin consentimiento.', 'Uso legal de la comunidad, sin spam.'];
-export const reportReasons = ['Falta de respeto / Discriminación', 'Imagen prohibida o íntima', 'Menor de edad', 'Spam'];
+export const reportReasons = ['Falta de respeto / Discriminación', 'Posible menor de edad', 'Contenido sexual / íntimo', 'Spam'];
 export function ageFromBirth(birth: string, today = new Date()) {
  const date = new Date(birth + 'T12:00:00');
  if (!birth || Number.isNaN(date.getTime()) || date > today) return -1;

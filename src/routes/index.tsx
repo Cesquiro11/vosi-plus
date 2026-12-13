@@ -146,10 +146,11 @@ function Feed() {
           </h2>
           <p>Un poquito de tu mundo. Un poquito del de los demás.</p>
         </div>
-        <div className="feed-title-actions">
+      </div>
+      <div className="feed-title-actions">
           <button
             type="button"
-            className="secondary-button invite-button"
+            className="secondary-button invite-button w-full sm:w-auto"
             onClick={async () => {
               try {
                 await shareVosi();
@@ -164,7 +165,6 @@ function Feed() {
           <span className="community-label">
             <span className="live-dot" /> COMUNIDAD ABIERTA
           </span>
-        </div>
       </div>
       <section className="composer card">
         <div className="composer-top">

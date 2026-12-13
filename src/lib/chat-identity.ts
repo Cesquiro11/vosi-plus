@@ -3,7 +3,20 @@ export type ChatIdentity = {
   avatar: string;
 };
 
-export const chatAvatars = ["🌞", "🌿", "☕", "🎵", "🦋", "⭐", "🌙", "🌻"];
+export const chatAvatars = [
+  { name: "Sofia", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sofia" },
+  { name: "Mateo", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mateo" },
+  { name: "Valentina", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Valentina" },
+  { name: "Lucas", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lucas" },
+  { name: "Camila", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Camila" },
+  { name: "Julian", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Julian" },
+  { name: "Martina", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Martina" },
+  { name: "Tomas", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Tomas" },
+  { name: "Lucia", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lucia" },
+  { name: "Diego", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Diego" },
+  { name: "Elena", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Elena" },
+  { name: "Bruno", url: "https://api.dicebear.com/7.x/avataaars/svg?seed=Bruno" },
+];
 
 export function getChatIdentity(userId?: string): ChatIdentity {
   if (typeof window === "undefined" || !userId) return { nickname: "", avatar: "" };

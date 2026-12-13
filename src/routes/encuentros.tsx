@@ -436,7 +436,9 @@ function ProfileEditor() {
             <div className="chat-avatar-options">
               <button type="button" className={!chatAvatar ? "active" : ""} onClick={() => setChatAvatar("")} aria-label="Usar sin avatar">Sin avatar</button>
               {chatAvatars.map((avatar) => (
-                <button type="button" className={chatAvatar === avatar ? "active" : ""} key={avatar} onClick={() => setChatAvatar(avatar)} aria-label={`Avatar ${avatar}`}>{avatar}</button>
+                <button type="button" className={chatAvatar === avatar.url ? "active" : ""} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
+                  <img src={avatar.url} alt={avatar.name} />
+                </button>
               ))}
             </div>
           </div>

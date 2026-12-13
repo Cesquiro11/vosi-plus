@@ -60,7 +60,14 @@ function Admin() {
   );
   const [merchants, setMerchants] = useState<Merchant[]>(readMerchants);
   const [reports, setReports] = useState<ReportRow[]>([]);
-  const [suspendedIds, setSuspendedIds] = useState<string[]>([]);
+  const [suspendedIds, setSuspendedIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return JSON.parse(localStorage.getItem("vosi-suspended-ids") ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"comercios" | "reportes">("comercios");
   const [failedAttempts, setFailedAttempts] = useState(() =>
@@ -81,7 +88,10 @@ function Admin() {
     supabase
       .from("suspensions")
       .select("user_id")
-      .then(({ data }) => setSuspendedIds((data ?? []).map((row) => row.user_id)));
+      .then(({ data }) => setSuspendedIds((ids) => {
+        const remote = (data ?? []).map((row) => row.user_id);
+        return [...new Set([...ids, ...remote])];
+      }));
   }, [unlocked]);
 
   useEffect(() => {
@@ -144,12 +154,20 @@ function Admin() {
 
   const suspendUser = async (targetId: string) => {
     await supabase.from("suspensions").insert({ user_id: targetId });
-    setSuspendedIds((ids) => [...new Set([...ids, targetId])]);
+    setSuspendedIds((ids) => {
+      const next = [...new Set([...ids, targetId])];
+      localStorage.setItem("vosi-suspended-ids", JSON.stringify(next));
+      return next;
+    });
   };
 
   const reactivateUser = async (targetId: string) => {
     await supabase.from("suspensions").delete().eq("user_id", targetId);
-    setSuspendedIds((ids) => ids.filter((id) => id !== targetId));
+    setSuspendedIds((ids) => {
+      const next = ids.filter((id) => id !== targetId);
+      localStorage.setItem("vosi-suspended-ids", JSON.stringify(next));
+      return next;
+    });
   };
 
   if (!unlocked) {
@@ -320,7 +338,7 @@ function Admin() {
             <p className="muted-copy">No hay mensajes o usuarios reportados.</p>
           ) : (
             reports.map((report) => (
-              <article className="admin-row" key={report.id}>
+              <article className={`admin-row ${suspendedIds.includes(report.target_id) ? "suspended-highlight" : ""}`} key={report.id}>
                 <div>
                   <strong>Usuario: {report.target_id}</strong>
                   <p>{report.reason}</p>
