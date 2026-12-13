@@ -2,7 +2,14 @@ import { queryOptions } from "@tanstack/react-query";
 import { getCommunity } from "./heylo.functions";
 export const communityOptions = queryOptions({
   queryKey: ["community"],
-  queryFn: () => getCommunity(),
+  queryFn: async () => {
+    try {
+      return await getCommunity();
+    } catch (error) {
+      console.error("[Community] No se pudo cargar el muro; se usa el estado vacío.", error);
+      return { people: [], profiles: [], stories: [], venues: [], rooms: [] };
+    }
+  },
   staleTime: 30_000,
 });
 export type Community = Awaited<ReturnType<typeof getCommunity>>;
