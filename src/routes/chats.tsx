@@ -1,0 +1,657 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSuspenseQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useRef } from "react";
+import { z } from "zod";
+import {
+  MessagesSquare,
+  Users,
+  LockKeyhole,
+  ArrowLeft,
+  Send,
+  Smile,
+  ImagePlus,
+  ShieldCheck,
+  Music2,
+  Plus,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { communityOptions, pageHead } from "@/lib/heylo-data";
+import { ageRoom } from "@/lib/heylo-rules";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/components/heylo/session";
+import { Avatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
+export const Route = createFileRoute("/chats")({
+  validateSearch: z.object({
+    tab: z.string().optional(),
+    room: z.string().optional(),
+    peer: z.string().optional(),
+  }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(communityOptions),
+  head: () =>
+    pageHead(
+      "Chats y Salas",
+      "Hay alguien del otro lado. Compartí conversaciones privadas o sumate a las salas de Vosi+.",
+    ),
+  component: Chats,
+  errorComponent: PageError,
+  notFoundComponent: PageError,
+});
+function Chats() {
+  const { data } = useSuspenseQuery(communityOptions);
+  const { tab, room: roomId, peer } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { active, profile, session, openAuth, requireMember } = useSession();
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [roomTitle, setRoomTitle] = useState("");
+  const [roomSuggestion, setRoomSuggestion] = useState("");
+  const [roomAudience, setRoomAudience] = useState<"all" | "young" | "middle" | "senior">("all");
+  const [customRooms, setCustomRooms] = useState<
+    Array<{
+      id: string;
+      name: string;
+      description: string;
+      age_group: string | null;
+      emoji: string;
+      demo_members: number;
+    }>
+  >(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return JSON.parse(localStorage.getItem("vosi-custom-rooms") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [customMessages, setCustomMessages] = useState<
+    Record<string, Array<{ id: string; body: string; user_id: string }>>
+  >({});
+  const photoInput = useRef<HTMLInputElement>(null);
+  const messageEnd = useRef<HTMLDivElement>(null);
+  const roomsTab = tab !== "directos";
+  const allRooms = [...customRooms, ...data.rooms];
+  const room = allRooms.find((r) => r.id === roomId);
+  const allowed =
+    !!room && (room.age_group === null || room.age_group === ageRoom(profile?.age ?? 0));
+  const selectedPeer = data.profiles.find((p) => p.id === peer);
+  const uid = session?.user.id;
+  const roomsMessages = useQuery({
+    queryKey: ["room-messages", roomId, uid],
+    enabled: active && allowed && roomsTab && !roomId?.startsWith("custom-"),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("room_messages")
+        .select("*")
+        .eq("room_id", roomId!)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return data.reverse();
+    },
+  });
+  const direct = useQuery({
+    queryKey: ["direct-messages", uid],
+    enabled: active && !roomsTab,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return data.reverse();
+    },
+  });
+  const photos = useQuery({
+    queryKey: ["photos-allowed", uid, peer],
+    enabled: active && !!selectedPeer && !roomsTab,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("heylo_photos_allowed", { a: uid!, b: peer! });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const directMessages =
+    direct.data?.filter(
+      (m) =>
+        (m.sender_id === uid && m.recipient_id === peer) ||
+        (m.sender_id === peer && m.recipient_id === uid),
+    ) ?? [];
+  useEffect(() => {
+    if (!active) return;
+    const key = roomsTab ? ["room-messages", roomId, uid] : ["direct-messages", uid];
+    if (roomsTab && (!allowed || !roomId)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        qc.invalidateQueries({ queryKey: key });
+        qc.invalidateQueries({ queryKey: ["photos-allowed"] });
+      }, 100);
+    };
+    let channel = supabase.channel(
+      `heylo-${roomsTab ? "room" : "direct"}-${roomId ?? uid}-${Math.random().toString(36).slice(2)}`,
+    );
+    if (roomsTab)
+      channel = channel.on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "room_messages",
+          filter: `room_id=eq.${roomId}`,
+        },
+        refresh,
+      );
+    else
+      channel = channel
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "direct_messages",
+            filter: `recipient_id=eq.${uid}`,
+          },
+          refresh,
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "direct_messages",
+            filter: `sender_id=eq.${uid}`,
+          },
+          refresh,
+        );
+    let subscribed = false;
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        if (subscribed) refresh();
+        subscribed = true;
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [active, roomId, roomsTab, allowed, qc, uid]);
+  useEffect(() => {
+    messageEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [roomsMessages.data, direct.data]);
+  const send = useMutation({
+    mutationFn: async () => {
+      if (!draft.trim()) return;
+      if (roomsTab) {
+        if (!allowed) throw new Error("Solo podés entrar a tu sala de edad.");
+        if (roomId?.startsWith("custom-")) {
+          setCustomMessages((prev) => ({
+            ...prev,
+            [roomId]: [
+              ...(prev[roomId] ?? []),
+              { id: crypto.randomUUID(), body: draft.trim(), user_id: uid! },
+            ],
+          }));
+          return;
+        }
+        const { error } = await supabase
+          .from("room_messages")
+          .insert({ room_id: roomId!, user_id: uid!, body: draft.trim() });
+        if (error) throw error;
+      } else {
+        if (!selectedPeer) throw new Error("Elegí una persona para conversar.");
+        const { error } = await supabase
+          .from("direct_messages")
+          .insert({ sender_id: uid!, recipient_id: peer!, body: draft.trim() });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      setDraft("");
+      qc.invalidateQueries({ queryKey: roomsTab ? ["room-messages"] : ["direct-messages"] });
+      qc.invalidateQueries({ queryKey: ["photos-allowed"] });
+    },
+    onError: () =>
+      toast.error("No pudimos enviar el mensaje. Revisá tu acceso e intentá de nuevo."),
+  });
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      if (!photos.data || !peer) throw new Error("Las fotos todavía están bloqueadas.");
+      const path = `${uid}/${peer}/${crypto.randomUUID()}`;
+      const { error } = await supabase.storage
+        .from("chat-photos")
+        .upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      const { error: msgError } = await supabase
+        .from("direct_messages")
+        .insert({ sender_id: uid!, recipient_id: peer, photo_path: path });
+      if (msgError) throw msgError;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["direct-messages"] }),
+    onError: () => toast.error("No pudimos enviar la foto. Usá JPG, PNG o WebP, de hasta 5 MB."),
+  });
+  const isConversation = active && ((roomsTab && allowed) || (!roomsTab && !!selectedPeer));
+  const peers = [
+    ...new Set(direct.data?.map((m) => (m.sender_id === uid ? m.recipient_id : m.sender_id)) ?? []),
+  ];
+  const roomMessages = roomId?.startsWith("custom-")
+    ? (customMessages[roomId] ?? [])
+    : (roomsMessages.data ?? []);
+  const createRoom = () => {
+    if (!active) {
+      openAuth();
+      return;
+    }
+    if (!roomTitle.trim()) {
+      toast.error("Poné un título para la sala o propuesta.");
+      return;
+    }
+    const audienceAge = roomAudience === "all" ? null : roomAudience;
+    const id = `custom-${Date.now()}`;
+    const next = {
+      id,
+      name: roomTitle.trim(),
+      description: roomSuggestion.trim() || roomTitle.trim(),
+      age_group: audienceAge,
+      emoji: roomSuggestion.includes("camin")
+        ? "🌿"
+        : roomSuggestion.includes("Bicic")
+          ? "🚲"
+          : roomSuggestion.includes("Mate")
+            ? "🧉"
+            : roomSuggestion.includes("¿Dónde")
+              ? "📍"
+              : "💬",
+      demo_members: 1,
+    };
+    const updated = [...customRooms, next];
+    setCustomRooms(updated);
+    localStorage.setItem("vosi-custom-rooms", JSON.stringify(updated));
+    setCreateOpen(false);
+    setRoomTitle("");
+    setRoomSuggestion("");
+    setRoomAudience("all");
+    navigate({ search: { tab: "salas", room: id } });
+    toast.success("Tu sala quedó creada.");
+  };
+  return (
+    <>
+      <div className="page-heading">
+        <span className="eyebrow">
+          <MessagesSquare size={13} /> SIEMPRE HAY ALGUIEN
+        </span>
+        <h1>Hay una charla esperándote.</h1>
+        <p>A tu ritmo, con tu gente. Encontrá un espacio donde sentirte bien.</p>
+      </div>
+      <div className="sub-tabs">
+        <Link to="/chats" search={{ tab: "directos" }} className={!roomsTab ? "active" : ""}>
+          <MessagesSquare size={17} />
+          Mensajes Directos
+        </Link>
+        <Link to="/chats" search={{ tab: "salas" }} className={roomsTab ? "active" : ""}>
+          <Users size={17} />
+          Salas Grupales
+        </Link>
+      </div>
+      {isConversation ? (
+        <section className="conversation card">
+          <header className="conversation-header">
+            <button
+              className="icon-button"
+              aria-label="Volver a las conversaciones"
+              onClick={() => navigate({ search: { tab: roomsTab ? "salas" : "directos" } })}
+            >
+              <ArrowLeft size={19} />
+            </button>
+            {roomsTab ? (
+              <span className="room-emoji">{room?.emoji}</span>
+            ) : (
+              selectedPeer && <Avatar person={selectedPeer} />
+            )}
+            <div>
+              <h3>{roomsTab ? room?.name : selectedPeer?.name}</h3>
+              <p>
+                {roomsTab
+                  ? "Solo texto, emojis y enlaces de canciones"
+                  : "Una conversación privada, entre ustedes"}
+              </p>
+            </div>
+          </header>
+          <div className="messages-area">
+            {roomsTab && !roomId?.startsWith("custom-") && roomsMessages.isPending && (
+              <p className="muted-copy">Cargando la charla…</p>
+            )}
+            {roomsTab &&
+              roomMessages.map((m) => {
+                const demoProfileId = "demo_profile_id" in m ? m.demo_profile_id : undefined;
+                const author =
+                  data.people.find((p) => p.id === demoProfileId) ??
+                  data.profiles.find((p) => p.id === m.user_id) ??
+                  profile;
+                const mine = m.user_id === uid;
+                return (
+                  <div className={`message-row ${mine ? "mine" : ""}`} key={m.id}>
+                    {!mine && author && <Avatar person={author} size={31} />}
+                    <div className="message-bubble">
+                      <strong>
+                        {mine ? "Vos" : (author?.name.split(" ")[0] ?? "Una amistad")}
+                        {demoProfileId && <small> · ejemplo</small>}
+                      </strong>
+                      <p>{m.body}</p>
+                    </div>
+                    <SafetyMenu
+                      targetId={m.user_id ?? demoProfileId ?? "example"}
+                      name="mensaje"
+                      messageId={m.id}
+                    />
+                  </div>
+                );
+              })}
+            {!roomsTab &&
+              directMessages.map((m) => (
+                <div className={`message-row ${m.sender_id === uid ? "mine" : ""}`} key={m.id}>
+                  <div className="message-bubble">
+                    {m.body && <p>{m.body}</p>}
+                    {m.photo_path && (
+                      <SignedPhoto
+                        photo={m.photo_path}
+                        name="Foto compartida en privado"
+                        width={240}
+                        height={180}
+                        bucket="chat-photos"
+                        className="chat-photo"
+                      />
+                    )}
+                  </div>
+                  <SafetyMenu targetId={m.sender_id} name="mensaje" messageId={m.id} />
+                </div>
+              ))}
+            {!roomsTab && directMessages.length === 0 && (
+              <div className="empty-state">
+                <span>👋</span>
+                <h3>Todo empieza con un hola</h3>
+                <p>Presentate y dejá que la conversación fluya.</p>
+              </div>
+            )}
+            <div ref={messageEnd} />
+          </div>
+          {!roomsTab && !photos.data && (
+            <div className="chat-security">
+              <LockKeyhole size={14} />
+              Las fotos se habilitan cuando cada persona envía 5 mensajes de texto.
+            </div>
+          )}
+          <form
+            className="message-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send.mutate();
+            }}
+          >
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Agregar emoji al mensaje"
+              onClick={() => setDraft((v) => v + " 😊")}
+            >
+              <Smile size={21} />
+            </button>
+            {!roomsTab && (
+              <>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Enviar foto privada"
+                  disabled={!photos.data || upload.isPending}
+                  onClick={() => photoInput.current?.click()}
+                >
+                  <ImagePlus size={21} />
+                </button>
+                <input
+                  ref={photoInput}
+                  type="file"
+                  className="file-input"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Seleccionar foto privada"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) upload.mutate(f);
+                  }}
+                />
+              </>
+            )}
+            <input
+              aria-label="Escribí tu mensaje"
+              placeholder={roomsTab ? "Sumá tu voz a la charla…" : "Escribí un hola…"}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              maxLength={2000}
+              required
+            />
+            <button
+              className="primary-button"
+              aria-label="Enviar mensaje"
+              disabled={!draft.trim() || send.isPending}
+            >
+              <Send size={18} />
+            </button>
+          </form>
+        </section>
+      ) : roomsTab ? (
+        <>
+          <div className="rooms-section-title">
+            <div className="rooms-create-heading">
+              <h2>Un espacio para cada charla</h2>
+              <p>Salas generales · Para todas las edades</p>
+              <button
+                className="primary-button create-room-button"
+                onClick={() => (active ? setCreateOpen(true) : openAuth())}
+              >
+                <Plus size={17} />+ Crear sala o propuesta
+              </button>
+            </div>
+          </div>
+          <div className="rooms-grid">
+            {allRooms
+              .filter((r) => r.age_group === null)
+              .map((r) => (
+                <button
+                  className="room-card card"
+                  key={r.id}
+                  onClick={() =>
+                    requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
+                  }
+                >
+                  <span className={`room-emoji emoji-${r.id}`}>{r.emoji}</span>
+                  <h3>{r.name}</h3>
+                  <p>{r.description}</p>
+                  <span className="room-members">
+                    <span className="live-dot" />
+                    {r.demo_members} participantes de ejemplo
+                  </span>
+                  <span className="text-link">Entrar a la charla →</span>
+                </button>
+              ))}
+          </div>
+          <div className="rooms-section-title">
+            <h2>Con personas de tu generación</h2>
+            <p>Solo podés entrar a la sala que corresponde a tu edad.</p>
+          </div>
+          <div className="age-rooms">
+            {allRooms
+              .filter((r) => r.age_group !== null)
+              .map((r) => {
+                const myRoom = active && r.age_group === ageRoom(profile?.age ?? 0);
+                return (
+                  <button
+                    className={`age-room card ${myRoom ? "my-age-room" : ""}`}
+                    key={r.id}
+                    disabled={active && !myRoom}
+                    onClick={() =>
+                      requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
+                    }
+                  >
+                    <span className="room-emoji">{r.emoji}</span>
+                    <div>
+                      <h3>{r.name}</h3>
+                      <p>{r.description}</p>
+                    </div>
+                    {myRoom ? (
+                      <span className="your-room">Tu sala</span>
+                    ) : (
+                      <LockKeyhole size={17} />
+                    )}
+                  </button>
+                );
+              })}
+          </div>
+          <div className="chat-security">
+            <ShieldCheck size={17} />
+            Nos cuidamos: las salas públicas no permiten fotos ni archivos.
+          </div>
+        </>
+      ) : !active ? (
+        <div className="empty-state card">
+          <div className="dialog-icon">
+            <MessagesSquare size={28} />
+          </div>
+          <h2>Una conversación, solo para ustedes.</h2>
+          <p>Sumate gratis para iniciar chats privados y encontrar nuevas amistades.</p>
+          <button className="primary-button" onClick={openAuth}>
+            Crear mi cuenta gratis
+          </button>
+        </div>
+      ) : (
+        <div className="direct-list card">
+          {peers.length ? (
+            peers.map((id) => {
+              const p = data.profiles.find((p) => p.id === id);
+              return p ? (
+                <Link
+                  to="/chats"
+                  search={{ tab: "directos", peer: id }}
+                  className="direct-person"
+                  key={id}
+                >
+                  <Avatar person={p} />
+                  <div>
+                    <strong>{p.name}</strong>
+                    <p>Continuar la conversación</p>
+                  </div>
+                  <MessagesSquare size={19} />
+                </Link>
+              ) : null;
+            })
+          ) : (
+            <div className="empty-state">
+              <h3>Tus próximas charlas están por empezar</h3>
+              <p>Encontrá una persona que comparta tus intereses en Explorar.</p>
+              <Link className="primary-button" to="/explorar">
+                Encontrar nuevas amistades
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+      {!active && roomsTab && (
+        <div className="visitor-note">
+          <LockKeyhole size={17} />
+          <p>Para entrar a una sala necesitás registrarte. Es gratis y nos ayuda a cuidarnos.</p>
+        </div>
+      )}
+      {createOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setCreateOpen(false)}>
+          <section
+            className="auth-dialog create-room-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-room-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="icon-button close-dialog"
+              aria-label="Cerrar"
+              onClick={() => setCreateOpen(false)}
+            >
+              <X size={20} />
+            </button>
+            <div className="dialog-icon">
+              <Plus size={28} />
+            </div>
+            <h2 id="create-room-title">Crear sala o propuesta</h2>
+            <p>Proponé un plan y encontrá personas con ganas de sumarse.</p>
+            <label>
+              Título libre
+              <input
+                value={roomTitle}
+                onChange={(event) => setRoomTitle(event.target.value)}
+                placeholder="Ej. Caminata por el parque"
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Categoría o sugerencia rápida
+              <select
+                value={roomSuggestion}
+                onChange={(event) => setRoomSuggestion(event.target.value)}
+              >
+                <option value="">Elegí una categoría</option>
+                <option>¿Dónde salir hoy?</option>
+                <option>Sale caminata</option>
+                <option>Bicicleteada</option>
+                <option>Mate y charla</option>
+                <option>Música y recuerdos</option>
+              </select>
+            </label>
+            <fieldset className="room-audience">
+              <legend>¿Para quién es?</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="room-audience"
+                  checked={roomAudience === "all"}
+                  onChange={() => setRoomAudience("all")}
+                />
+                Todas las edades (+18)
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="room-audience"
+                  checked={roomAudience === "young"}
+                  onChange={() => setRoomAudience("young")}
+                />
+                18 a 35 años
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="room-audience"
+                  checked={roomAudience === "middle"}
+                  onChange={() => setRoomAudience("middle")}
+                />
+                36 a 50 años
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="room-audience"
+                  checked={roomAudience === "senior"}
+                  onChange={() => setRoomAudience("senior")}
+                />
+                50 años en adelante
+              </label>
+            </fieldset>
+            <button className="primary-button full" onClick={createRoom}>
+              <Plus size={17} />
+              Crear sala
+            </button>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,353 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  CheckCircle2,
+  PauseCircle,
+  ShieldCheck,
+  UserRound,
+  Store,
+  Trash2,
+  TicketPercent,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { pageHead } from "@/lib/heylo-data";
+
+type Merchant = {
+  id: string;
+  name: string;
+  province: string;
+  city: string;
+  status: "pendiente" | "activo" | "pausado";
+  plan: string;
+  paymentMode: string;
+  address?: string;
+  category?: string;
+  image?: string;
+  discount?: string;
+  conditions?: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
+  views?: number;
+  redemptions?: number;
+};
+
+type ReportRow = {
+  id: string;
+  reporter_id: string;
+  target_id: string;
+  reason: string;
+  created_at: string;
+};
+
+export const Route = createFileRoute("/gestion-vosi-94")({
+  head: () => pageHead("Gestión Vosi+", "Panel privado de gestión."),
+  component: Admin,
+});
+
+function readMerchants(): Merchant[] {
+  try {
+    return JSON.parse(localStorage.getItem("vosi-merchants") ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+function Admin() {
+  const passwordRequired = "Vosi#Rgd2026!Control";
+  const [password, setPassword] = useState("");
+  const [unlocked, setUnlocked] = useState(() =>
+    typeof window !== "undefined" ? sessionStorage.getItem("vosi-admin") === "true" : false,
+  );
+  const [merchants, setMerchants] = useState<Merchant[]>(readMerchants);
+  const [reports, setReports] = useState<ReportRow[]>([]);
+  const [suspendedIds, setSuspendedIds] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState<"comercios" | "reportes">("comercios");
+  const [failedAttempts, setFailedAttempts] = useState(() =>
+    typeof window === "undefined" ? 0 : Number(sessionStorage.getItem("vosi-admin-fails") ?? "0"),
+  );
+  const [lockUntil, setLockUntil] = useState(() =>
+    typeof window === "undefined" ? 0 : Number(sessionStorage.getItem("vosi-admin-lock") ?? "0"),
+  );
+
+  useEffect(() => {
+    if (!unlocked) return;
+    supabase
+      .from("reports")
+      .select("id,reporter_id,target_id,reason,created_at")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => setReports((data as ReportRow[] | null) ?? []))
+      .catch(() => setReports([]));
+    supabase
+      .from("suspensions")
+      .select("user_id")
+      .then(({ data }) => setSuspendedIds((data ?? []).map((row) => row.user_id)));
+  }, [unlocked]);
+
+  useEffect(() => {
+    if (lockUntil <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      if (lockUntil <= Date.now()) {
+        setLockUntil(0);
+        setFailedAttempts(0);
+        sessionStorage.removeItem("vosi-admin-lock");
+        sessionStorage.removeItem("vosi-admin-fails");
+        window.clearInterval(timer);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [lockUntil]);
+
+  const unlock = (event: FormEvent) => {
+    event.preventDefault();
+    if (lockUntil > Date.now()) {
+      setError("Acceso bloqueado temporalmente. Esperá 30 segundos.");
+      return;
+    }
+    if (password === passwordRequired) {
+      sessionStorage.setItem("vosi-admin", "true");
+      sessionStorage.removeItem("vosi-admin-fails");
+      sessionStorage.removeItem("vosi-admin-lock");
+      setFailedAttempts(0);
+      setUnlocked(true);
+      setError("");
+      return;
+    }
+    const attempts = failedAttempts + 1;
+    setFailedAttempts(attempts);
+    sessionStorage.setItem("vosi-admin-fails", String(attempts));
+    if (attempts >= 3) {
+      const until = Date.now() + 30_000;
+      setLockUntil(until);
+      sessionStorage.setItem("vosi-admin-lock", String(until));
+      setError("Demasiados intentos. Acceso bloqueado por 30 segundos.");
+    } else {
+      setError(`Contraseña incorrecta. Intento ${attempts} de 3.`);
+    }
+  };
+
+  const updateMerchant = (id: string, status: Merchant["status"]) => {
+    const updated = merchants.map((merchant) =>
+      merchant.id === id ? { ...merchant, status } : merchant,
+    );
+    setMerchants(updated);
+    localStorage.setItem("vosi-merchants", JSON.stringify(updated));
+    window.dispatchEvent(new Event("vosi-merchants-updated"));
+  };
+
+  const deleteMerchant = (id: string) => {
+    const updated = merchants.filter((merchant) => merchant.id !== id);
+    setMerchants(updated);
+    localStorage.setItem("vosi-merchants", JSON.stringify(updated));
+    window.dispatchEvent(new Event("vosi-merchants-updated"));
+  };
+
+  const suspendUser = async (targetId: string) => {
+    await supabase.from("suspensions").insert({ user_id: targetId });
+    setSuspendedIds((ids) => [...new Set([...ids, targetId])]);
+  };
+
+  const reactivateUser = async (targetId: string) => {
+    await supabase.from("suspensions").delete().eq("user_id", targetId);
+    setSuspendedIds((ids) => ids.filter((id) => id !== targetId));
+  };
+
+  if (!unlocked) {
+    return (
+      <main className="admin-login">
+        <section className="auth-dialog card">
+          <ShieldCheck size={34} />
+          <h1>Acceso protegido</h1>
+          <form onSubmit={unlock}>
+            <label>
+              Contraseña
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                disabled={lockUntil > Date.now()}
+              />
+            </label>
+            {error && <p className="admin-error">{error}</p>}
+            <button className="primary-button full" type="submit" disabled={lockUntil > Date.now()}>
+              Ingresar
+            </button>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
+  const pending = merchants.filter((merchant) => merchant.status === "pendiente");
+  const active = merchants.filter((merchant) => merchant.status === "activo");
+
+  return (
+    <main className="admin-page">
+      <header className="admin-heading">
+        <div>
+          <span className="eyebrow">
+            <ShieldCheck size={13} /> GESTIÓN VOSI+
+          </span>
+          <h1>Administración</h1>
+        </div>
+        <button
+          className="secondary-button"
+          onClick={() => {
+            sessionStorage.removeItem("vosi-admin");
+            setUnlocked(false);
+          }}
+        >
+          Cerrar acceso
+        </button>
+      </header>
+      <div className="admin-tabs">
+        <button className={tab === "comercios" ? "active" : ""} onClick={() => setTab("comercios")}>
+          <Store size={16} /> Comercios y Cupones
+        </button>
+        <button className={tab === "reportes" ? "active" : ""} onClick={() => setTab("reportes")}>
+          <UserRound size={16} /> Reportes de Usuarios
+        </button>
+      </div>
+      {tab === "comercios" && (
+        <>
+          <section className="admin-section card">
+            <div className="admin-section-title">
+              <Store size={20} />
+              <h2>Pendientes de aprobación</h2>
+              <span>{pending.length}</span>
+            </div>
+            {pending.length === 0 ? (
+              <p className="muted-copy">No hay solicitudes pendientes.</p>
+            ) : (
+              pending.map((merchant) => (
+                <article className="admin-row" key={merchant.id}>
+                  <div>
+                    <strong>{merchant.name}</strong>
+                    <p>
+                      {merchant.city}, {merchant.province} · {merchant.plan}
+                    </p>
+                    {merchant.discount && (
+                      <p className="merchant-coupon">
+                        <TicketPercent size={14} /> {merchant.discount}
+                      </p>
+                    )}
+                    {merchant.fecha_inicio && merchant.fecha_fin && (
+                      <small>
+                        Validez: {merchant.fecha_inicio} al {merchant.fecha_fin}
+                      </small>
+                    )}
+                    <small>{merchant.paymentMode}</small>
+                  </div>
+                  <div className="admin-actions">
+                    <button
+                      className="primary-button"
+                      onClick={() => updateMerchant(merchant.id, "activo")}
+                    >
+                      <CheckCircle2 size={16} />
+                      Aprobar y Publicar
+                    </button>
+                    <button
+                      className="secondary-button"
+                      onClick={() => updateMerchant(merchant.id, "pausado")}
+                    >
+                      <PauseCircle size={16} />
+                      Pausar
+                    </button>
+                    <button className="admin-delete" onClick={() => deleteMerchant(merchant.id)}>
+                      <Trash2 size={16} />
+                      Eliminar
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
+          <section className="admin-section card">
+            <div className="admin-section-title">
+              <CheckCircle2 size={20} />
+              <h2>Activos</h2>
+              <span>{active.length}</span>
+            </div>
+            {active.length === 0 ? (
+              <p className="muted-copy">Todavía no hay comercios publicados.</p>
+            ) : (
+              active.map((merchant) => (
+                <article className="admin-row" key={merchant.id}>
+                  <div>
+                    <strong>{merchant.name}</strong>
+                    <p>
+                      {merchant.city}, {merchant.province} · {merchant.plan}
+                    </p>
+                    {merchant.discount && (
+                      <p className="merchant-coupon">
+                        <TicketPercent size={14} /> {merchant.discount}
+                      </p>
+                    )}
+                    {merchant.fecha_inicio && merchant.fecha_fin && (
+                      <small>
+                        Validez: {merchant.fecha_inicio} al {merchant.fecha_fin}
+                      </small>
+                    )}
+                  </div>
+                  <div className="admin-actions">
+                    <button
+                      className="secondary-button"
+                      onClick={() => updateMerchant(merchant.id, "pausado")}
+                    >
+                      <PauseCircle size={16} />
+                      Pausar
+                    </button>
+                    <button className="admin-delete" onClick={() => deleteMerchant(merchant.id)}>
+                      <Trash2 size={16} />
+                      Eliminar
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
+        </>
+      )}
+      {tab === "reportes" && (
+        <section className="admin-section card">
+          <div className="admin-section-title">
+            <UserRound size={20} />
+            <h2>Usuarios reportados</h2>
+            <span>{reports.length}</span>
+          </div>
+          {reports.length === 0 ? (
+            <p className="muted-copy">No hay mensajes o usuarios reportados.</p>
+          ) : (
+            reports.map((report) => (
+              <article className="admin-row" key={report.id}>
+                <div>
+                  <strong>Usuario: {report.target_id}</strong>
+                  <p>{report.reason}</p>
+                  <small>Reporte: {new Date(report.created_at).toLocaleString("es-AR")}</small>
+                </div>
+                <div className="admin-actions">
+                  {suspendedIds.includes(report.target_id) ? (
+                    <button
+                      className="secondary-button"
+                      onClick={() => reactivateUser(report.target_id)}
+                    >
+                      Reactivar cuenta
+                    </button>
+                  ) : (
+                    <button
+                      className="primary-button"
+                      onClick={() => suspendUser(report.target_id)}
+                    >
+                      Suspender cuenta
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
