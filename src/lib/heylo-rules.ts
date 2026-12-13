@@ -1,4 +1,4 @@
-export const tags = ['Todos', 'Charla', 'Vivencias', 'Palabras de aliento', 'Salidas y Grupos'];
+export const tags = ['Todos', 'Charla', 'Vivencias', 'Palabras de aliento', 'Frase Célebre / Positiva', 'Frases Célebres', 'Salidas y Grupos'];
 export const intentions = ['Solo charlar', 'Amistad', 'Grupos y Salidas', 'Citas'];
 export const guidelines = ['Respeto mutuo y cero discriminación.', 'No compartir imágenes íntimas o sexuales ni datos de terceros sin consentimiento.', 'Uso legal de la comunidad, sin spam.'];
 export const reportReasons = ['Falta de respeto / Discriminación', 'Imagen prohibida o íntima', 'Menor de edad', 'Spam'];

@@ -2,13 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { z } from "zod";
-import { MapPin, Ticket, ShieldCheck, Camera, Save, UserRound, Store } from "lucide-react";
+import { MapPin, Ticket, ShieldCheck, Camera, Save, UserRound, Store, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { argentinaLocations, communityOptions, imageUrl, pageHead } from "@/lib/heylo-data";
 import { intentions } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, PageError, GuidelinesDialog, Verified } from "@/components/heylo/common";
+import { chatAvatars, getChatIdentity, isFounder, saveChatIdentity, shareVosi } from "@/lib/chat-identity";
 export const Route = createFileRoute("/encuentros")({
   validateSearch: z.object({ section: z.string().optional() }),
   loader: ({ context }) => context.queryClient.ensureQueryData(communityOptions),
@@ -299,6 +300,11 @@ function ProfileEditor() {
   const { profile, session } = useSession();
   const qc = useQueryClient();
   const p = profile!;
+  const chatIdentity = getChatIdentity(p.id);
+  const founder = isFounder(p.id);
+  const [chatName, setChatName] = useState(chatIdentity.nickname);
+  const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: p.name,
     city: p.city,
@@ -315,6 +321,7 @@ function ProfileEditor() {
       if (error) throw error;
     },
     onSuccess: () => {
+      saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: chatAvatar });
       qc.invalidateQueries({ queryKey: ["account"] });
       qc.invalidateQueries({ queryKey: ["community"] });
       toast.success("Perfil actualizado.");
@@ -323,6 +330,7 @@ function ProfileEditor() {
   });
   const upload = useMutation({
     mutationFn: async (f: File) => {
+      if (f.size > 5 * 1024 * 1024) throw new Error("La imagen supera 5 MB.");
       const path = `${session!.user.id}/${crypto.randomUUID()}`;
       const { error } = await supabase.storage
         .from("avatars")
@@ -335,12 +343,13 @@ function ProfileEditor() {
   return (
     <section className="profile-editor card">
       <div className="profile-photo-row">
-        <Avatar person={p} size={88} />
+        {photoPreview ? <img className="profile-photo-preview" src={photoPreview} alt="Vista previa de tu foto" /> : <Avatar person={p} size={88} />}
         <div>
           <h3>
             {p.name}
             {p.verified && <Verified />}
           </h3>
+          {founder && <span className="founder-badge">🏅 Miembro Fundador</span>}
           <p className="muted-copy">
             {p.age} años · {p.verified ? "Perfil Verificado" : "Perfil sin verificar"}
           </p>
@@ -360,7 +369,10 @@ function ProfileEditor() {
             aria-label="Seleccionar foto de perfil"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) upload.mutate(f);
+              if (f) {
+                setPhotoPreview(URL.createObjectURL(f));
+                upload.mutate(f);
+              }
             }}
           />
         </div>
@@ -372,7 +384,7 @@ function ProfileEditor() {
         }}
       >
         <label>
-          Nombre
+          Nombre público
           <input
             value={form.name}
             minLength={2}
@@ -409,9 +421,43 @@ function ProfileEditor() {
             ))}
           </select>
         </label>
+        <div className="chat-identity-fields">
+          <label>
+            Seudónimo / Nick para las salas
+            <input
+              value={chatName}
+              maxLength={30}
+              placeholder="Ej. CaféConVos"
+              onChange={(e) => setChatName(e.target.value)}
+            />
+          </label>
+          <div>
+            <span>Avatar de chat opcional</span>
+            <div className="chat-avatar-options">
+              <button type="button" className={!chatAvatar ? "active" : ""} onClick={() => setChatAvatar("")} aria-label="Usar sin avatar">Sin avatar</button>
+              {chatAvatars.map((avatar) => (
+                <button type="button" className={chatAvatar === avatar ? "active" : ""} key={avatar} onClick={() => setChatAvatar(avatar)} aria-label={`Avatar ${avatar}`}>{avatar}</button>
+              ))}
+            </div>
+          </div>
+        </div>
         <button className="primary-button" disabled={save.isPending}>
           <Save size={15} />
           Guardar cambios
+        </button>
+        <button
+          type="button"
+          className="secondary-button invite-button"
+          onClick={async () => {
+            try {
+              await shareVosi();
+              toast.success("Compartí Vosi+ con tus amistades.");
+            } catch {
+              toast.error("No pudimos abrir el menú para compartir.");
+            }
+          }}
+        >
+          <Share2 size={15} /> Invitá a tus amigos · Hacé crecer nuestra comunidad
         </button>
       </form>
     </section>

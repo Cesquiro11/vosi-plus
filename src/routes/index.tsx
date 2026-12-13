@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   Heart,
@@ -13,13 +13,15 @@ import {
   Sparkles,
   ShieldCheck,
   Bookmark,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { communityOptions, imageUrl, pageHead, type Community } from "@/lib/heylo-data";
 import { tags, sponsoredAfter } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
-import { Avatar, Verified, SafetyMenu, PageError } from "@/components/heylo/common";
+import { Avatar, Verified, SafetyMenu, PageError, SignedPhoto } from "@/components/heylo/common";
+import { isFounder, shareVosi } from "@/lib/chat-identity";
 const friendsPhoto =
   "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=88";
 
@@ -42,6 +44,9 @@ function Feed() {
   const { active, profile, openAuth, session, requireMember } = useSession();
   const [draft, setDraft] = useState("");
   const [draftTag, setDraftTag] = useState("Charla");
+  const [storyPhoto, setStoryPhoto] = useState<File | null>(null);
+  const [storyPreview, setStoryPreview] = useState<string | null>(null);
+  const storyPhotoInput = useRef<HTMLInputElement>(null);
   const [featuredMerchants, setFeaturedMerchants] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -68,19 +73,35 @@ function Feed() {
   const qc = useQueryClient();
   const post = useMutation({
     mutationFn: async () => {
+      let image: string | null = null;
+      if (storyPhoto) {
+        if (storyPhoto.size > 5 * 1024 * 1024) throw new Error("La imagen supera 5 MB.");
+        const path = `${session!.user.id}/${crypto.randomUUID()}`;
+        const { error: uploadError } = await supabase.storage
+          .from("avatars")
+          .upload(path, storyPhoto, { contentType: storyPhoto.type });
+        if (uploadError) throw uploadError;
+        image = path;
+      }
       const { error } = await supabase
         .from("stories")
-        .insert({ user_id: session!.user.id, body: draft.trim(), tag: draftTag });
+        .insert({ user_id: session!.user.id, body: draft.trim(), tag: draftTag, image });
       if (error) throw error;
     },
     onSuccess: () => {
       setDraft("");
+      setStoryPhoto(null);
+      setStoryPreview(null);
       qc.invalidateQueries({ queryKey: ["community"] });
       toast.success("Tu historia ya es parte del muro.");
     },
     onError: () => toast.error("No se pudo publicar tu historia. Intentá de nuevo."),
   });
-  let stories = data.stories.filter((s) => !tag || tag === "Todos" || s.tag === tag);
+  let stories = data.stories.filter((s) => {
+    if (!tag || tag === "Todos") return true;
+    if (tag === "Frases Célebres") return s.tag === "Frase Célebre / Positiva";
+    return s.tag === tag;
+  });
   if (sort === "popular") stories = [...stories].sort((a, b) => b.demo_likes - a.demo_likes);
   return (
     <>
@@ -125,9 +146,25 @@ function Feed() {
           </h2>
           <p>Un poquito de tu mundo. Un poquito del de los demás.</p>
         </div>
-        <span className="community-label">
-          <span className="live-dot" /> COMUNIDAD ABIERTA
-        </span>
+        <div className="feed-title-actions">
+          <button
+            type="button"
+            className="secondary-button invite-button"
+            onClick={async () => {
+              try {
+                await shareVosi();
+                toast.success("El enlace de Vosi+ está listo para compartir.");
+              } catch {
+                toast.error("No pudimos abrir el menú para compartir.");
+              }
+            }}
+          >
+            <Share2 size={15} /> Invitá a tus amigos · Hacé crecer nuestra comunidad
+          </button>
+          <span className="community-label">
+            <span className="live-dot" /> COMUNIDAD ABIERTA
+          </span>
+        </div>
       </div>
       <section className="composer card">
         <div className="composer-top">
@@ -151,17 +188,25 @@ function Feed() {
           <div className="composer-actions">
             <button
               className="icon-button"
-              aria-label="Agregar una foto a la historia"
-              onClick={() =>
-                requireMember(() =>
-                  toast.info(
-                    "Por seguridad, las historias permiten texto. Las fotos se comparten en chats de confianza.",
-                  ),
-                )
-              }
+              aria-label="Agregar una foto real a la historia"
+              onClick={() => requireMember(() => storyPhotoInput.current?.click())}
             >
               <ImagePlus size={19} />
             </button>
+            <input
+              ref={storyPhotoInput}
+              type="file"
+              className="file-input"
+              accept="image/jpeg,image/png,image/webp,image/heic"
+              capture="environment"
+              aria-label="Seleccionar foto real para la publicación"
+              onChange={(e) => {
+                const selected = e.target.files?.[0];
+                if (!selected) return;
+                setStoryPhoto(selected);
+                setStoryPreview(URL.createObjectURL(selected));
+              }}
+            />
             <button
               className="icon-button"
               aria-label="Agregar un emoji"
@@ -175,9 +220,12 @@ function Feed() {
                 value={draftTag}
                 onChange={(e) => setDraftTag(e.target.value)}
               >
-                {tags.slice(1).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
+                {tags
+                  .slice(1)
+                  .filter((tagName) => tagName !== "Frases Célebres")
+                  .map((tagName) => (
+                    <option key={tagName}>{tagName}</option>
+                  ))}
               </select>
             )}
             <button
@@ -190,6 +238,12 @@ function Feed() {
             </button>
           </div>
         </div>
+        {storyPreview && (
+          <div className="story-photo-preview">
+            <img src={storyPreview} alt="Vista previa de la foto de tu publicación" />
+            <button type="button" className="icon-button" aria-label="Quitar foto" onClick={() => { setStoryPhoto(null); setStoryPreview(null); }}>×</button>
+          </div>
+        )}
       </section>
       <div className="feed-controls">
         <div className="filter-chips" role="group" aria-label="Filtrar historias">
@@ -341,13 +395,15 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
     onError: () => toast.error("No pudimos enviar el comentario."),
   });
   return (
-    <article className="story-card card">
+    <article className={`story-card card ${story.tag === "Frase Célebre / Positiva" ? "celebrated-quote-card" : ""}`}>
+      {story.tag === "Frase Célebre / Positiva" && <span className="quote-mark" aria-hidden="true">“</span>}
       <header className="story-header">
         <Avatar person={author} size={45} />
         <div className="author-info">
           <strong>
             {author.name}
             {author.verified && <Verified />}
+            {isFounder(story.user_id ?? undefined) && <span className="founder-badge">🏅 Miembro Fundador</span>}
           </strong>
           <span>
             {author.city || "Vosi+"} <b>·</b>{" "}
@@ -370,17 +426,13 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
       </header>
       <p className="story-body">{story.body}</p>
       {story.image && (
-        <img
-          className="story-photo"
-          src={imageUrl(story.image)}
-          alt={
-            story.image === "coffee"
-              ? "Un café para disfrutar una pausa"
-              : "Un parque para compartir una caminata"
-          }
+        <SignedPhoto
+          photo={story.image}
+          name={story.image === "coffee" ? "Un café para disfrutar una pausa" : "Foto compartida en el muro"}
           width={700}
           height={320}
-          loading="lazy"
+          bucket="avatars"
+          className="story-photo"
         />
       )}
       <footer className="story-footer">

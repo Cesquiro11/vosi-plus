@@ -21,6 +21,18 @@ import { ageRoom } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
+import { getChatIdentity, isFounder } from "@/lib/chat-identity";
+
+const fixedRooms = [
+  { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕", demo_members: 120 },
+  { id: "fixed-salidas", name: "🧭 ¿Qué sale hoy? (Salidas y planes)", description: "Ideas de actividades y planes para compartir.", age_group: null, emoji: "🧭", demo_members: 96 },
+  { id: "fixed-aliento", name: "💬 Historias y palabras de aliento", description: "Un espacio amable para escuchar y acompañar.", age_group: null, emoji: "💬", demo_members: 84 },
+  { id: "fixed-musica", name: "🎶 Música, recuerdos y recomendaciones", description: "Canciones, recuerdos y recomendaciones para compartir.", age_group: null, emoji: "🎶", demo_members: 72 },
+  { id: "fixed-age-18", name: "18 a 35 años", description: "Sala habilitada para usuarios de 18 a 35 años.", age_group: "young", emoji: "18", demo_members: 68 },
+  { id: "fixed-age-35", name: "35 a 50 años", description: "Sala habilitada para usuarios de 35 a 50 años.", age_group: "middle", emoji: "35", demo_members: 54 },
+  { id: "fixed-age-50", name: "50 años en adelante", description: "Sala habilitada para usuarios de 50 años en adelante.", age_group: "senior", emoji: "50", demo_members: 41 },
+];
+
 export const Route = createFileRoute("/chats")({
   validateSearch: z.object({
     tab: z.string().optional(),
@@ -70,8 +82,15 @@ function Chats() {
   >({});
   const photoInput = useRef<HTMLInputElement>(null);
   const messageEnd = useRef<HTMLDivElement>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const chatIdentity = getChatIdentity(uid);
   const roomsTab = tab !== "directos";
-  const allRooms = [...customRooms, ...data.rooms];
+  const fixedIds = new Set(fixedRooms.map((room) => room.id));
+  const allRooms = [
+    ...customRooms,
+    ...fixedRooms,
+    ...data.rooms.filter((room) => !fixedIds.has(room.id)),
+  ];
   const room = allRooms.find((r) => r.id === roomId);
   const allowed =
     !!room && (room.age_group === null || room.age_group === ageRoom(profile?.age ?? 0));
@@ -337,7 +356,13 @@ function Chats() {
                     {!mine && author && <Avatar person={author} size={31} />}
                     <div className="message-bubble">
                       <strong>
-                        {mine ? "Vos" : (author?.name.split(" ")[0] ?? "Una amistad")}
+                        {roomsTab && chatIdentity.nickname
+                          ? (mine ? chatIdentity.nickname : chatIdentity.nickname)
+                          : mine
+                            ? "Vos"
+                            : (author?.name.split(" ")[0] ?? "Una amistad")}
+                        {roomsTab && chatIdentity.avatar && <span> {chatIdentity.avatar}</span>}
+                        {roomsTab && isFounder(mine ? uid : m.user_id ?? undefined) && <small className="founder-inline">🏅 Miembro Fundador</small>}
                         {demoProfileId && <small> · ejemplo</small>}
                       </strong>
                       <p>{m.body}</p>
@@ -391,14 +416,33 @@ function Chats() {
               send.mutate();
             }}
           >
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Agregar emoji al mensaje"
-              onClick={() => setDraft((v) => v + " 😊")}
-            >
-              <Smile size={21} />
-            </button>
+            <div className="emoji-picker-wrap">
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Abrir selector de emojis"
+                onClick={() => setEmojiOpen((open) => !open)}
+              >
+                <Smile size={21} />
+              </button>
+              {emojiOpen && (
+                <div className="emoji-picker" role="menu" aria-label="Emojis rápidos">
+                  {["😊", "😂", "🥰", "👋", "🤝", "❤️", "☕", "🎵", "👏", "🌞", "👍", "✨"].map((emoji) => (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      key={emoji}
+                      onClick={() => {
+                        setDraft((value) => value + ` ${emoji}`);
+                        setEmojiOpen(false);
+                      }}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             {!roomsTab && (
               <>
                 <button
@@ -446,6 +490,7 @@ function Chats() {
             <div className="rooms-create-heading">
               <h2>Un espacio para cada charla</h2>
               <p>Salas generales · Para todas las edades</p>
+              <p>7 salas permanentes disponibles para la comunidad.</p>
               <button
                 className="primary-button create-room-button"
                 onClick={() => (active ? setCreateOpen(true) : openAuth())}
