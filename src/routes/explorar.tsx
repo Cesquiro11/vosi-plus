@@ -66,7 +66,7 @@ function Explore() {
     <>
       <section className="explore-photo-banner">
         <img
-          src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1200&q=80"
+          src="https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=1200&q=80"
           alt="Personas sonriendo y conversando en un café al aire libre"
         />
         <div>

@@ -118,7 +118,7 @@ function Meetups() {
     <>
       <section className="meetups-photo-banner">
         <img
-          src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80"
+          src="https://images.unsplash.com/photo-1521017432531-fbd92d768814?w=1200&q=80"
           alt="Cafetería cálida con mesas listas para encontrarse"
         />
         <div>
@@ -442,7 +442,7 @@ function ProfileEditor() {
             <div className="chat-avatar-options">
               {chatAvatars.map((avatar) => (
                 <button type="button" className={chatAvatar === avatar.url ? "active" : ""} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
-                  <img src={avatar.url} alt={avatar.name} />
+                  <span aria-hidden="true">{avatar.emoji}</span>
                 </button>
               ))}
             </div>
