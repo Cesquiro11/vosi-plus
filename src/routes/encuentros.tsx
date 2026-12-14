@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { z } from "zod";
-import { MapPin, Ticket, ShieldCheck, Camera, Save, UserRound, Store, Share2 } from "lucide-react";
+import { MapPin, Ticket, ShieldCheck, Camera, Save, UserRound, Store, Share2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { argentinaLocations, communityOptions, imageUrl, pageHead } from "@/lib/heylo-data";
 import { intentions } from "@/lib/heylo-rules";
@@ -303,7 +303,7 @@ function Meetups() {
   );
 }
 function ProfileEditor() {
-  const { profile, session } = useSession();
+  const { profile, session, signOut } = useSession();
   const qc = useQueryClient();
   const p = profile!;
   const chatIdentity = getChatIdentity(p.id);
@@ -311,6 +311,10 @@ function ProfileEditor() {
   const [chatName, setChatName] = useState(chatIdentity.nickname);
   const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar || chatAvatars[0]?.url || "");
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(p.photo);
+  const metadataProvince = typeof session?.user.user_metadata?.province === "string" ? session.user.user_metadata.province : "";
+  const cityProvince = Object.entries(argentinaLocations).find(([, cities]) => cities.includes(p.city))?.[0] ?? metadataProvince;
+  const [province, setProvince] = useState(cityProvince);
   const [form, setForm] = useState({
     name: p.name,
     city: p.city,
@@ -320,11 +324,13 @@ function ProfileEditor() {
   const file = useRef<HTMLInputElement>(null);
   const save = useMutation({
     mutationFn: async (extra?: { photo: string }) => {
+      const photo = extra?.photo ?? savedPhoto;
       const { error } = await supabase
         .from("profiles")
-        .update({ ...form, ...extra })
+        .update({ ...form, ...(photo ? { photo } : {}) })
         .eq("id", p.id);
       if (error) throw error;
+      await supabase.auth.updateUser({ data: { province, city: form.city } });
     },
     onSuccess: () => {
       saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: chatAvatar });
@@ -338,10 +344,29 @@ function ProfileEditor() {
     mutationFn: async (f: File) => {
       if (f.size > 5 * 1024 * 1024) throw new Error("La imagen supera 5 MB.");
       const path = `${session!.user.id}/${crypto.randomUUID()}`;
-      const { error } = await supabase.storage
-        .from("avatars")
-        .upload(path, f, { contentType: f.type });
-      if (error) throw error;
+      let uploadFile: Blob = f;
+      let uploadError: { message: string } | null = null;
+      const primary = await supabase.storage.from("avatars").upload(path, uploadFile, { contentType: f.type, upsert: true });
+      uploadError = primary.error;
+      if (primary.error) {
+        try {
+          const bitmap = await createImageBitmap(f);
+          const canvas = document.createElement("canvas");
+          const max = 900;
+          const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+          canvas.width = Math.round(bitmap.width * scale);
+          canvas.height = Math.round(bitmap.height * scale);
+          canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          uploadFile = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("No se pudo comprimir")), "image/jpeg", 0.82));
+          const fallback = await supabase.storage.from("avatars").upload(path, uploadFile, { contentType: "image/jpeg", upsert: true });
+          uploadError = fallback.error;
+        } catch (compressionError) {
+          console.error("[Vosi+] No se pudo comprimir ni subir la foto:", compressionError);
+        }
+      }
+      if (uploadError) throw new Error(uploadError.message);
+      setSavedPhoto(path);
+      setPhotoPreview(URL.createObjectURL(uploadFile));
       await save.mutateAsync({ photo: path });
     },
     onError: () => toast.error("Usá una imagen JPG, PNG o WebP de hasta 5 MB."),
@@ -357,7 +382,18 @@ function ProfileEditor() {
           </h3>
           {founder && <span className="founder-badge">🏅 Miembro Fundador</span>}
           <p className="muted-copy">
-            {p.age} años · {p.verified ? "Perfil Verificado" : "Perfil sin verificar"}
+            {(() => {
+              const birth = typeof session?.user.user_metadata?.birth_date === "string" ? session.user.user_metadata.birth_date : "";
+              if (birth) {
+                const date = new Date(`${birth}T12:00:00`);
+                const today = new Date();
+                let age = today.getFullYear() - date.getFullYear();
+                if (today.getMonth() < date.getMonth() || (today.getMonth() === date.getMonth() && today.getDate() < date.getDate())) age--;
+                return `${age} años`;
+              }
+              return p.age ? `${p.age} años` : "Rango +18";
+            })()}
+            {" · "}{p.verified ? "Perfil Verificado" : "Perfil sin verificar"}
           </p>
           <button
             className="secondary-button"
@@ -366,6 +402,9 @@ function ProfileEditor() {
           >
             <Camera size={15} />
             Cambiar foto
+          </button>
+          <button type="button" className="secondary-button profile-mobile-logout" onClick={signOut}>
+            <LogOut size={15} /> Cerrar sesión
           </button>
           <input
             ref={file}
@@ -399,14 +438,22 @@ function ProfileEditor() {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </label>
-        <label>
-          Ciudad
-          <input
-            value={form.city}
-            maxLength={60}
-            onChange={(e) => setForm({ ...form, city: e.target.value })}
-          />
-        </label>
+        <div className="profile-location-fields">
+          <label>
+            Provincia
+            <select value={province} onChange={(e) => { setProvince(e.target.value); setForm({ ...form, city: "" }); }}>
+              <option value="">Seleccioná una provincia</option>
+              {Object.keys(argentinaLocations).map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label>
+            Ciudad
+            <select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} disabled={!province}>
+              <option value="">Seleccioná una ciudad</option>
+              {(argentinaLocations[province] ?? []).map((cityName) => <option key={cityName}>{cityName}</option>)}
+            </select>
+          </label>
+        </div>
         <label>
           Biografía
           <textarea
@@ -439,9 +486,9 @@ function ProfileEditor() {
           </label>
           <div>
             <span>Avatar de chat opcional</span>
-            <div className="chat-avatar-options">
+            <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2.5">
               {chatAvatars.map((avatar) => (
-                <button type="button" className={chatAvatar === avatar.url ? "active" : ""} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
+                <button type="button" className={`flex items-center justify-center text-2xl leading-none select-none ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
                   <span aria-hidden="true">{avatar.emoji}</span>
                 </button>
               ))}
@@ -454,7 +501,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          className="secondary-button invite-button px-4 py-2.5 text-xs sm:text-sm"
+          className="secondary-button invite-button whitespace-normal text-center h-auto py-3 px-4 w-full"
           onClick={async () => {
             try {
               await shareVosi();

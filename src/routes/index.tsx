@@ -21,7 +21,7 @@ import { sponsoredAfter } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, Verified, SafetyMenu, PageError, SignedPhoto } from "@/components/heylo/common";
-import { isFounder, shareVosi } from "@/lib/chat-identity";
+import { chatAvatars, getChatIdentity, isFounder, shareVosi } from "@/lib/chat-identity";
 const friendsPhoto =
   "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=88";
 
@@ -41,7 +41,9 @@ function Feed() {
   const { data } = useSuspenseQuery(communityOptions);
   const { tag, sort } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { active, profile, openAuth, session, requireMember } = useSession();
+  const { active, profile, openAuth, session, requireMember, signOut } = useSession();
+  const chatIdentity = getChatIdentity(session?.user.id);
+  const welcomeAvatar = chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? "😊";
   const [draft, setDraft] = useState("");
   const [draftTag, setDraftTag] = useState("Charla");
   useEffect(() => {
@@ -108,6 +110,13 @@ function Feed() {
   if (sort === "popular") stories = [...stories].sort((a, b) => b.demo_likes - a.demo_likes);
   return (
     <>
+      {active && profile && (
+        <div className="mobile-welcome-card">
+          <span className="mobile-welcome-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{welcomeAvatar}</span>
+          <strong>¡Hola, {chatIdentity.nickname || profile.name}! {isFounder(session?.user.id) ? "🏅 Miembro Fundador" : ""}</strong>
+          <button type="button" onClick={signOut}>Cerrar sesión</button>
+        </div>
+      )}
       <section className="welcome-banner">
         <div className="banner-copy">
           <span className="eyebrow">
