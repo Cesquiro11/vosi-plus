@@ -21,7 +21,7 @@ import { ageRoom } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
-import { getChatIdentity, isFounder } from "@/lib/chat-identity";
+import { chatAvatars, getChatIdentity, isFounder } from "@/lib/chat-identity";
 
 const fixedRooms = [
   { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕" },
@@ -372,7 +372,9 @@ function Chats() {
                             ? "Vos"
                             : (author?.name.split(" ")[0] ?? "Una amistad")}
                         {mine && roomsTab && chatIdentity.avatar && (
-                          <img className="chat-avatar-mini" src={chatIdentity.avatar} alt="Avatar ilustrado de chat" />
+                          <span className="chat-avatar-mini flex items-center justify-center text-xl leading-none select-none" aria-label="Avatar ilustrado de chat">
+                            {chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? "😊"}
+                          </span>
                         )}
                         {roomsTab && isFounder(mine ? uid : m.user_id ?? undefined) && <small className="founder-inline">🏅 Miembro Fundador</small>}
                         {demoProfileId && <small> · ejemplo</small>}
@@ -439,7 +441,11 @@ function Chats() {
               </button>
               {emojiOpen && (
                 <div className="emoji-picker" role="menu" aria-label="Emojis rápidos">
-                  {["😊", "😂", "🥰", "👋", "🤝", "❤️", "☕", "🎵", "👏", "🌞", "👍", "✨"].map((emoji) => (
+                  {[
+                    "😀","😂","🥰","😍","😎","🤔","😅","😢","🙌","👏","🙏","🤝",
+                    "❤️","🧡","💛","💚","💙","💜","✨","🔥","💯","🎉","🥂","🌹",
+                    "☕","🧉","🎶","🎸","🚶‍♂️","🚴‍♀️","🍕","🍰","🌞","🌙","🐶","🐱","😊","👍","👋","💪","🎵","🫶"
+                  ].map((emoji) => (
                     <button
                       type="button"
                       role="menuitem"
