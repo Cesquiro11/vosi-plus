@@ -2,29 +2,29 @@ import { useRef, useState } from "react";
 import { Music2, Play, Pause, Volume2, ChevronDown } from "lucide-react";
 const stations = [
   {
-    name: "Éxitos Pop & Actuales",
-    url: "https://play.ilovemusic.de/ilm_ilovenewpop/mp3-192/",
-    note: "I Love Music · Pop actual",
+    name: "Éxitos Latinos & Pop en Español",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_ARGENTINA.mp3",
+    note: "Los 40 Argentina · Pop latino",
   },
   {
-    name: "Top Hits & Buena Onda",
-    url: "https://play.ilovemusic.de/ilm_ilovetop100hits/mp3-192/",
-    note: "I Love Music · Top Hits",
+    name: "Rock Nacional & Clásicos en Español",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/ASPEN.mp3",
+    note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Clásicos 80s, 90s y 2000",
-    url: "https://play.ilovemusic.de/ilm_ilove2000throwbacks/mp3-192/",
-    note: "I Love Music · Throwbacks",
+    name: "Románticos & Melódicos en Español",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENA3.mp3",
+    note: "Cadena 3 · Románticos",
   },
   {
-    name: "Chill & Café Relax",
-    url: "https://play.ilovemusic.de/ilm_ilovemusicandchill/mp3-192/",
-    note: "I Love Music · Chill",
+    name: "Cumbia, Fiesta & Buena Onda",
+    url: "https://stream.zeno.fm/0r0xa792kwzuv",
+    note: "Zeno FM · Cumbia y fiesta",
   },
   {
-    name: "Fiesta & Fin de Semana",
-    url: "https://play.ilovemusic.de/ilm_ilovepartyhard/mp3-192/",
-    note: "I Love Music · Party",
+    name: "Chill & Café Acústico",
+    url: "https://ice5.somafm.com/groovesalad-128-mp3",
+    note: "SomaFM · Chill y acústico",
   },
 ];
 export function Radio() {
