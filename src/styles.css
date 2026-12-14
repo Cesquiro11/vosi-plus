@@ -3316,6 +3316,12 @@ h4,
   .room-card-open { width: 100%; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
   .room-delete-button { position: absolute; right: 10px; top: 10px; border: 0; border-radius: 8px; background: #fff1f0; color: #b42318; padding: 6px 8px; font-size: 10px; cursor: pointer; }
   .room-card { position: relative; }
+  .verification-card { border: 1px solid oklch(0.91 0.018 50); border-radius: 12px; background: var(--honey); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .verification-card h3 { font-size: 14px; }
+  .verification-card p { font-size: 11px; color: var(--muted-foreground); }
+  .verification-card img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; }
+  .verification-admin-photo { width: 180px; height: 130px; object-fit: cover; border-radius: 10px; margin-top: 8px; }
+  .verified-status { color: #16794a; font-weight: 800; font-size: 12px; }
   .mobile-welcome-card {
     display: none;
   }
