@@ -12,6 +12,14 @@ import { chatAvatars, saveChatIdentity } from '@/lib/chat-identity';
 function nicknameChatName(chatName:string,name:string){
  return chatName.trim() || name.trim();
 }
+async function saveSafeProfile(userId:string,name:string,nick:string,avatar:string,birthDate:string,age:number,ageGroup:string){
+ const richProfile={id:userId,full_name:name.trim(),nick:nick.trim(),avatar_url:avatar,birth_date:birthDate,age_group:ageGroup};
+ const richResult=await supabase.from('profiles').upsert(richProfile as never,{onConflict:'id'});
+ if(!richResult.error)return;
+ console.error('[Vosi+] Error detallado del upsert extendido; reintentando con columnas básicas:',richResult.error);
+ const fallbackResult=await supabase.from('profiles').upsert({id:userId,name:name.trim(),photo:avatar,age},{onConflict:'id'});
+ if(fallbackResult.error)console.error('[Vosi+] Error detallado del upsert básico:',fallbackResult.error);
+}
 export function AuthDialog({onClose}:{onClose:()=>void}) {
  const {session,suspended}=useSession();const qc=useQueryClient();const [login,setLogin]=useState(false);const [name,setName]=useState('');const [chatName,setChatName]=useState('');const [chatAvatar,setChatAvatar]=useState(chatAvatars[0]?.url??'');const [dob,setDob]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [ageAccepted,setAgeAccepted]=useState(false);const [sexualAccepted,setSexualAccepted]=useState(false);const [pautasAccepted,setPautasAccepted]=useState(false);const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
  async function submit(e:FormEvent){e.preventDefault();setNotice('');
@@ -24,7 +32,18 @@ export function AuthDialog({onClose}:{onClose:()=>void}) {
   }
   setBusy(true);
   try{
-   if(session){const acceptedAt=new Date().toISOString();const fields=getVosiRegistrationFields(dob,chatAvatar);const {error}=await supabase.rpc('complete_registration',{dob,display_name:name,accepted:pautasAccepted&&ageAccepted&&sexualAccepted});if(error)throw error;const {error:profileError}=await supabase.from('profiles').update({name:name.trim(),photo:fields.avatar,age:fields.age}).eq('id',session.user.id);if(profileError)throw profileError;await supabase.auth.updateUser({data:{name:name.trim(),nickname:nicknameChatName(chatName,name),birth_date:dob,age_group:fields.ageGroup,avatar:chatAvatar,age_declaration_accepted_at:acceptedAt,sexual_content_acceptance_at:acceptedAt,legal_acceptance_accepted:true}});saveChatIdentity(session.user.id,{nickname:nicknameChatName(chatName,name),avatar:chatAvatar});await qc.invalidateQueries({queryKey:['account']});onClose();}
+   if(session){
+    const acceptedAt=new Date().toISOString();
+    const fields=getVosiRegistrationFields(dob,chatAvatar);
+    const {error:registrationError}=await supabase.rpc('complete_registration',{dob,display_name:name,accepted:pautasAccepted&&ageAccepted&&sexualAccepted});
+    if(registrationError)console.error('[Vosi+] Error detallado al completar registration:',registrationError);
+    await saveSafeProfile(session.user.id,name,nicknameChatName(chatName,name),chatAvatar,dob,fields.age,fields.ageGroup);
+    const {error:updateError}=await supabase.auth.updateUser({data:{name:name.trim(),nickname:nicknameChatName(chatName,name),birth_date:dob,age_group:fields.ageGroup,avatar:chatAvatar,age_declaration_accepted_at:acceptedAt,sexual_content_acceptance_at:acceptedAt,legal_acceptance_accepted:true}});
+    if(updateError)console.error('[Vosi+] Error detallado al actualizar Auth:',updateError);
+    saveChatIdentity(session.user.id,{nickname:nicknameChatName(chatName,name),avatar:chatAvatar});
+    await qc.invalidateQueries({queryKey:['account']});
+    onClose();
+   }
    else if(login){const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;onClose();}
    else {
     const acceptedAt=new Date().toISOString();
@@ -45,9 +64,9 @@ export function AuthDialog({onClose}:{onClose:()=>void}) {
       }
      }
      if(!activeSession?.user)throw new Error('No pudimos iniciar tu sesión directamente. Intentá ingresar nuevamente.');
-     await supabase.rpc('complete_registration',{dob,display_name:name,accepted:true});
-     const {error:profileError}=await supabase.from('profiles').upsert({id:activeSession.user.id,name:name.trim(),age:fields.age,photo:fields.avatar},{onConflict:'id'});
-     if(profileError)console.error('[Vosi+] El perfil secundario no pudo guardarse, se conservan los datos básicos.',profileError);
+     const {error:registrationError}=await supabase.rpc('complete_registration',{dob,display_name:name,accepted:true});
+     if(registrationError)console.error('[Vosi+] Error detallado al completar registration:',registrationError);
+     await saveSafeProfile(activeSession.user.id,name,nicknameChatName(chatName,name),chatAvatar,dob,fields.age,fields.ageGroup);
      await supabase.auth.updateUser({data:{name:name.trim(),nickname:nicknameChatName(chatName,name),birth_date:dob,age_group:fields.ageGroup,avatar:chatAvatar,age_declaration_accepted_at:acceptedAt,sexual_content_acceptance_at:acceptedAt,legal_acceptance_accepted:true}});
     saveChatIdentity(activeSession.user.id,{nickname:nicknameChatName(chatName,name),avatar:chatAvatar});await qc.invalidateQueries({queryKey:['account']});onClose();
    }
