@@ -31,7 +31,7 @@ export const Route = createFileRoute("/")({
   head: () =>
     pageHead(
       "Un lugar para conectar",
-      "Compartí tu historia, encontrá palabras de aliento y conocé nuevas amistades. Vosi+ es una comunidad gratuita para mayores de 18 años.",
+      "Compartí · Conectá · Viví. Descubrí historias reales, charlá sin límites y conocé personas que te harán vivir momentos inolvidables. Comunidad 100% gratuita (+18).",
     ),
   component: Feed,
   errorComponent: PageError,

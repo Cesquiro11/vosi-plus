@@ -90,17 +90,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Conversaciones, historias y nuevas amistades. Una comunidad gratuita para mayores de 18 años.",
+          "Compartí · Conectá · Viví. Descubrí historias reales, charlá sin límites y conocé personas que te harán vivir momentos inolvidables. Comunidad 100% gratuita (+18).",
       },
       { name: "author", content: "Vosi+" },
       { property: "og:title", content: "Vosi+ · Un lugar para conectar" },
       {
         property: "og:description",
         content:
-          "Conversaciones, historias y nuevas amistades. Una comunidad gratuita para mayores de 18 años.",
+          "Compartí · Conectá · Viví. Descubrí historias reales, charlá sin límites y conocé personas que te harán vivir momentos inolvidables. Comunidad 100% gratuita (+18).",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      {
+        name: "twitter:description",
+        content:
+          "Compartí · Conectá · Viví. Descubrí historias reales, charlá sin límites y conocé personas que te harán vivir momentos inolvidables. Comunidad 100% gratuita (+18).",
+      },
       { name: "twitter:site", content: "@Lovable" },
     ],
     links: [

@@ -296,13 +296,25 @@ function Chats() {
   };
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">
-          <MessagesSquare size={13} /> SIEMPRE HAY ALGUIEN
-        </span>
-        <h1>Hay una charla esperándote.</h1>
-        <p>A tu ritmo, con tu gente. Encontrá un espacio donde sentirte bien.</p>
-      </div>
+      {roomsTab ? (
+        <section className="chats-photo-banner">
+          <div className="chats-photo-grid" aria-hidden="true">
+            <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=700&q=85" alt="" />
+            <img src="https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?auto=format&fit=crop&w=700&q=85" alt="" />
+          </div>
+          <div className="chats-photo-copy">
+            <span className="eyebrow"><MessagesSquare size={13} /> SIEMPRE HAY ALGUIEN</span>
+            <h1>Hay una charla esperándote.</h1>
+            <p>A tu ritmo, con tu gente. Encontrá un espacio donde sentirte bien.</p>
+          </div>
+        </section>
+      ) : (
+        <div className="page-heading">
+          <span className="eyebrow"><MessagesSquare size={13} /> SIEMPRE HAY ALGUIEN</span>
+          <h1>Hay una charla esperándote.</h1>
+          <p>A tu ritmo, con tu gente. Encontrá un espacio donde sentirte bien.</p>
+        </div>
+      )}
       <div className="sub-tabs">
         <Link to="/chats" search={{ tab: "directos" }} className={!roomsTab ? "active" : ""}>
           <MessagesSquare size={17} />

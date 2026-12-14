@@ -36,11 +36,19 @@ export function AuthDialog({onClose}:{onClose:()=>void}) {
     }
     if(data.user?.identities && data.user.identities.length===0){setNotice('Este correo ya está registrado. Tocá en Iniciar sesión.');return;}
     let activeSession=data.session;
-    if(!activeSession){const loginResult=await supabase.auth.signInWithPassword({email,password});activeSession=loginResult.data.session;if(loginResult.error)throw loginResult.error;}
-    if(!activeSession?.user)throw new Error('No pudimos iniciar tu sesión directamente. Intentá ingresar nuevamente.');
-    const {error:regError}=await supabase.rpc('complete_registration',{dob,display_name:name,accepted:true});if(regError)throw regError;
-    const {error:profileError}=await supabase.from('profiles').upsert({id:activeSession.user.id,name:name.trim(),age:fields.age,photo:fields.avatar},{onConflict:'id'});if(profileError)throw profileError;
-    await supabase.auth.updateUser({data:{name:name.trim(),nickname:nicknameChatName(chatName,name),birth_date:dob,age_group:fields.ageGroup,avatar:chatAvatar,age_declaration_accepted_at:acceptedAt,sexual_content_acceptance_at:acceptedAt,legal_acceptance_accepted:true}});
+     if(!activeSession){
+      const loginResult=await supabase.auth.signInWithPassword({email,password});
+      activeSession=loginResult.data.session;
+      if(loginResult.error){
+       const duplicate=/already|registered|registrad/i.test(loginResult.error.message);
+       setNotice(duplicate?'Este correo ya está registrado. Tocá en Iniciar sesión.':loginResult.error.message);return;
+      }
+     }
+     if(!activeSession?.user)throw new Error('No pudimos iniciar tu sesión directamente. Intentá ingresar nuevamente.');
+     await supabase.rpc('complete_registration',{dob,display_name:name,accepted:true});
+     const {error:profileError}=await supabase.from('profiles').upsert({id:activeSession.user.id,name:name.trim(),age:fields.age,photo:fields.avatar},{onConflict:'id'});
+     if(profileError)console.error('[Vosi+] El perfil secundario no pudo guardarse, se conservan los datos básicos.',profileError);
+     await supabase.auth.updateUser({data:{name:name.trim(),nickname:nicknameChatName(chatName,name),birth_date:dob,age_group:fields.ageGroup,avatar:chatAvatar,age_declaration_accepted_at:acceptedAt,sexual_content_acceptance_at:acceptedAt,legal_acceptance_accepted:true}});
     saveChatIdentity(activeSession.user.id,{nickname:nicknameChatName(chatName,name),avatar:chatAvatar});await qc.invalidateQueries({queryKey:['account']});onClose();
    }
   }catch(err){setNotice(err instanceof Error?err.message:'No pudimos continuar. Intentá nuevamente.');}finally{setBusy(false)}

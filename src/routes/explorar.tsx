@@ -64,13 +64,19 @@ function Explore() {
     : [...new Set(people.map((p) => p.city).filter(Boolean))];
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">
-          <Heart size={13} /> TU GENTE ESTÁ POR ACÁ
-        </span>
-        <h1>Un hola puede cambiar tu día.</h1>
-        <p>Personas reales, intereses compartidos y nuevas historias por empezar.</p>
-      </div>
+      <section className="explore-photo-banner">
+        <img
+          src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=88"
+          alt="Amigos compartiendo una tarde en un café"
+        />
+        <div>
+          <span className="eyebrow">
+            <Heart size={13} /> TU GENTE ESTÁ POR ACÁ
+          </span>
+          <h1>Un hola puede cambiar tu día.</h1>
+          <p>Personas reales, intereses compartidos y nuevas historias por empezar.</p>
+        </div>
+      </section>
       {!active && (
         <div className="visitor-note">
           <LockKeyhole size={18} />
