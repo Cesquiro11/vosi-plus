@@ -67,9 +67,11 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="topbar-account">
             {active && profile ? (
               <Link className="topbar-profile-link" to="/encuentros" search={{ section: "perfil" }}>
-                <span className="topbar-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-label={`Perfil de ${profile.name}`}>
-                  {selectedAvatar?.emoji ?? "😊"}
-                </span>
+                {selectedAvatar ? (
+                  <span className="topbar-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-label={`Perfil de ${profile.name}`}>{selectedAvatar.emoji}</span>
+                ) : (
+                  <Avatar person={profile} size={36} />
+                )}
                 <span className="topbar-profile-name">
                   {chatIdentity.nickname || profile.name}
                   {isFounder(session?.user.id) && <small>🏅 Miembro Fundador</small>}
@@ -287,9 +289,11 @@ export function Shell({ children }: { children: ReactNode }) {
             search={{ section: "perfil" }}
             className={pathname === "/encuentros" && routeSearch.section === "perfil" ? "selected" : ""}
           >
-            <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">
-              {selectedAvatar?.emoji ?? "😊"}
-            </span>
+            {selectedAvatar ? (
+              <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{selectedAvatar.emoji}</span>
+            ) : (
+              <Avatar person={profile} size={24} />
+            )}
             <span>Mi Perfil</span>
           </Link>
         ) : (
