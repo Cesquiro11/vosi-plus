@@ -260,6 +260,21 @@ export function Shell({ children }: { children: ReactNode }) {
             <span>{item.label === "Encuentros y Perfil" ? "Encuentros" : item.label}</span>
           </Link>
         ))}
+        {active && profile ? (
+          <Link
+            to="/encuentros"
+            search={{ section: "perfil" }}
+            className={pathname === "/encuentros" ? "selected" : ""}
+          >
+            <Avatar person={profile} size={24} />
+            <span>Mi Perfil</span>
+          </Link>
+        ) : (
+          <button type="button" onClick={openAuth}>
+            <UserRound size={22} />
+            <span>Ingresar</span>
+          </button>
+        )}
       </nav>
       {pautas && <GuidelinesDialog onClose={() => setPautas(false)} />}
     </>

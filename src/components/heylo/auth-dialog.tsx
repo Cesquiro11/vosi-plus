@@ -44,7 +44,24 @@ export function AuthDialog({onClose}:{onClose:()=>void}) {
     await qc.invalidateQueries({queryKey:['account']});
     onClose();
    }
-   else if(login){const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;onClose();}
+   else if(login){
+    const {data:loginData,error}=await supabase.auth.signInWithPassword({email,password});
+    if(error){
+     const duplicate=/already|registered|registrad/i.test(error.message);
+     setNotice(duplicate?'Este correo ya está registrado. Tocá en Iniciar sesión.':error.message);return;
+    }
+    if(loginData.user){
+     await saveSafeProfile(loginData.user.id,
+      typeof loginData.user.user_metadata?.name==='string'?loginData.user.user_metadata.name:'Nueva amistad',
+      typeof loginData.user.user_metadata?.nickname==='string'?loginData.user.user_metadata.nickname:'',
+      typeof loginData.user.user_metadata?.avatar==='string'?loginData.user.user_metadata.avatar:chatAvatars[0]?.url??'',
+      typeof loginData.user.user_metadata?.birth_date==='string'?loginData.user.user_metadata.birth_date:'',
+      18,
+      typeof loginData.user.user_metadata?.age_group==='string'?loginData.user.user_metadata.age_group:'young');
+    }
+    await qc.invalidateQueries();
+    onClose();
+   }
    else {
     const acceptedAt=new Date().toISOString();
     const fields=getVosiRegistrationFields(dob,chatAvatar);
