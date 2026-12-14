@@ -270,7 +270,6 @@ function Meetups() {
                 </article>
               );
             })}
-            <p className="muted-copy center">Comercios de ejemplo para probar la app.</p>
           </div>
           {(province || city) &&
             [
@@ -311,6 +310,8 @@ function ProfileEditor() {
   const [chatName, setChatName] = useState(chatIdentity.nickname);
   const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar || chatAvatars[0]?.url || "");
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const verificationInput = useRef<HTMLInputElement>(null);
+  const [verificationPreview, setVerificationPreview] = useState<string | null>(null);
   const [savedPhoto, setSavedPhoto] = useState<string | null>(p.photo);
   const metadataProvince = typeof session?.user.user_metadata?.province === "string" ? session.user.user_metadata.province : "";
   const cityProvince = Object.entries(argentinaLocations).find(([, cities]) => cities.includes(p.city))?.[0] ?? metadataProvince;
@@ -370,6 +371,32 @@ function ProfileEditor() {
       await save.mutateAsync({ photo: path });
     },
     onError: () => toast.error("Usá una imagen JPG, PNG o WebP de hasta 5 MB."),
+  });
+  const submitVerification = useMutation({
+    mutationFn: async (f: File) => {
+      if (f.size > 8 * 1024 * 1024) throw new Error("La selfie supera 8 MB.");
+      const path = `verifications/${session!.user.id}/${crypto.randomUUID()}.jpg`;
+      const upload = await supabase.storage.from("avatars").upload(path, f, { contentType: f.type, upsert: true });
+      if (upload.error) throw upload.error;
+      const signed = await supabase.storage.from("avatars").createSignedUrl(path, 60 * 60 * 24 * 7);
+      const photoUrl = signed.data?.signedUrl ?? path;
+      const requests = JSON.parse(localStorage.getItem("vosi-verification-requests") ?? "[]");
+      const next = [...requests.filter((item: { userId:string }) => item.userId !== session!.user.id), {
+        userId: session!.user.id,
+        name: form.name,
+        nick: chatName,
+        photoUrl,
+        path,
+        createdAt: new Date().toISOString(),
+        status: "pendiente",
+      }];
+      localStorage.setItem("vosi-verification-requests", JSON.stringify(next));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["account"] });
+      toast.success("Selfie enviada. El equipo revisará tu verificación.");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo enviar la selfie."),
   });
   return (
     <section className="profile-editor card">
@@ -489,12 +516,33 @@ function ProfileEditor() {
             <button type="button" className="secondary-button full" onClick={() => setChatAvatar("")}>📷 Usar mi foto de perfil (sin avatar)</button>
             <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2.5">
               {chatAvatars.map((avatar) => (
-                <button type="button" className={`flex items-center justify-center text-2xl leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
+                <button type="button"                 className={`text-black dark:text-white text-2xl flex items-center justify-center leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
                   <span aria-hidden="true">{avatar.emoji}</span>
                 </button>
               ))}
             </div>
           </div>
+          <section className="verification-card">
+            <h3>Verificación de Identidad (Generá más confianza)</h3>
+            <p>Subí una selfie sosteniendo un cartelito con <strong>VOSI+</strong> y la fecha de hoy.</p>
+            {verificationPreview && <img src={verificationPreview} alt="Vista previa de selfie de verificación" />}
+            <input
+              ref={verificationInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="user"
+              className="file-input"
+              onChange={(e) => {
+                const f=e.target.files?.[0];
+                if(!f)return;
+                setVerificationPreview(URL.createObjectURL(f));
+                submitVerification.mutate(f);
+              }}
+            />
+            <button type="button" className="secondary-button" onClick={() => verificationInput.current?.click()} disabled={submitVerification.isPending}>
+              <Camera size={15}/> {submitVerification.isPending ? "Enviando..." : "Enviar selfie de verificación"}
+            </button>
+          </section>
         </div>
         <button className="primary-button" disabled={save.isPending}>
           <Save size={15} />

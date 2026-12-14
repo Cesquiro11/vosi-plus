@@ -186,7 +186,6 @@ function Explore() {
       </div>
       <div className="section-caption">
         <span>{list.length} personas para conocer</span>
-        <span>PERFILES DE EJEMPLO Y COMUNIDAD</span>
       </div>
       <div className="people-grid">
         {list.map((p) => (

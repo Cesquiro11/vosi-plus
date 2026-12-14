@@ -111,7 +111,7 @@ function Feed() {
   return (
     <>
       {active && profile && (
-        <div className="mobile-welcome-card">
+        <div className="mobile-welcome-card justify-between gap-4 px-4">
           <span className="mobile-welcome-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{welcomeAvatar}</span>
           <strong>¡Hola, {chatIdentity.nickname || profile.name}! {isFounder(session?.user.id) ? "🏅 Miembro Fundador" : ""}</strong>
           <button type="button" onClick={signOut}>Cerrar sesión</button>

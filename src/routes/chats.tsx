@@ -99,7 +99,7 @@ function Chats() {
   const allRooms = [
     ...customRooms,
     ...fixedRooms,
-    ...data.rooms.filter((room) => !fixedIds.has(room.id)),
+    ...data.rooms.filter((room) => !fixedIds.has(room.id) && !["cafe","historias","aliento","musica","young","middle","senior"].includes(room.id)),
   ];
   const room = allRooms.find((r) => r.id === roomId);
   const allowed =
@@ -382,11 +382,13 @@ function Chats() {
                           : mine
                             ? "Vos"
                             : (author?.name.split(" ")[0] ?? "Una amistad")}
-                        {mine && roomsTab && chatIdentity.avatar && (
+                        {mine && roomsTab && chatIdentity.avatar ? (
                           <span className="chat-avatar-mini flex items-center justify-center text-xl leading-none select-none" aria-label="Avatar ilustrado de chat">
-                            {chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? "😊"}
+                            {chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? ""}
                           </span>
-                        )}
+                        ) : mine && roomsTab ? (
+                          <Avatar person={profile ?? { name: "Vos", photo: null }} size={24} />
+                        ) : null}
                         {roomsTab && isFounder(mine ? uid : m.user_id ?? undefined) && <small className="founder-inline">🏅 Miembro Fundador</small>}
                         {demoProfileId && <small> · ejemplo</small>}
                       </strong>
@@ -530,12 +532,13 @@ function Chats() {
           </div>
           <div className="rooms-grid">
             {allRooms
-              .filter((r) => r.age_group === null)
+              .filter((r) => r.id.startsWith("custom-") || r.id.startsWith("fixed-"))
               .map((r) => (
                 <div className="room-card card" key={r.id}>
                   <button
                     type="button"
                     className="room-card-open"
+                    disabled={active && r.age_group !== null && r.age_group !== ageRoom(profile?.age ?? 0)}
                     onClick={() =>
                       requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
                     }
@@ -543,6 +546,9 @@ function Chats() {
                   <span className={`room-emoji emoji-${r.id}`}>{r.emoji}</span>
                   <h3>{r.name}</h3>
                   <p>{r.description}</p>
+                  {r.age_group && active && r.age_group !== ageRoom(profile?.age ?? 0) && (
+                    <span className="room-members"><LockKeyhole size={14}/> Sala bloqueada por rango de edad</span>
+                  )}
                   <span className="room-members">
                     <span className="live-dot" />
                     Sala abierta · +18
@@ -565,38 +571,6 @@ function Chats() {
                   )}
                 </div>
               ))}
-          </div>
-          <div className="rooms-section-title">
-            <h2>Con personas de tu generación</h2>
-            <p>Solo podés entrar a la sala que corresponde a tu edad.</p>
-          </div>
-          <div className="age-rooms">
-            {allRooms
-              .filter((r) => r.age_group !== null)
-              .map((r) => {
-                const myRoom = active && r.age_group === ageRoom(profile?.age ?? 0);
-                return (
-                  <button
-                    className={`age-room card ${myRoom ? "my-age-room" : ""}`}
-                    key={r.id}
-                    disabled={active && !myRoom}
-                    onClick={() =>
-                      requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
-                    }
-                  >
-                    <span className="room-emoji">{r.emoji}</span>
-                    <div>
-                      <h3>{r.name}</h3>
-                      <p>{r.description}</p>
-                    </div>
-                    {myRoom ? (
-                      <span className="your-room">Tu sala</span>
-                    ) : (
-                      <LockKeyhole size={17} />
-                    )}
-                  </button>
-                );
-              })}
           </div>
           <div className="chat-security">
             <ShieldCheck size={17} />

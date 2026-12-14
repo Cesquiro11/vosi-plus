@@ -69,9 +69,11 @@ function Admin() {
     }
   });
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"comercios" | "reportes" | "contenido">("comercios");
+  const [tab, setTab] = useState<"comercios" | "reportes" | "contenido" | "verificaciones">("comercios");
   const [stories, setStories] = useState<Array<{ id:string; body:string; tag:string; user_id:string|null }>>([]);
   const [adminRooms, setAdminRooms] = useState<Array<{ id:string; name:string }>>([]);
+  const [customRooms,setCustomRooms]=useState<Array<{id:string;name:string}>>([]);
+  const [verifications,setVerifications]=useState<Array<{userId:string;name:string;nick:string;photoUrl:string;path:string;createdAt:string;status:string}>>([]);
   const [failedAttempts, setFailedAttempts] = useState(() =>
     typeof window === "undefined" ? 0 : Number(sessionStorage.getItem("vosi-admin-fails") ?? "0"),
   );
@@ -96,6 +98,8 @@ function Admin() {
       }));
     supabase.from("stories").select("id,body,tag,user_id").order("created_at",{ascending:false}).then(({data})=>setStories((data as Array<{id:string;body:string;tag:string;user_id:string|null}>|null)??[]));
     supabase.from("rooms").select("id,name").then(({data})=>setAdminRooms((data as Array<{id:string;name:string}>|null)??[]));
+    try{setCustomRooms(JSON.parse(localStorage.getItem("vosi-custom-rooms")??"[]"));}catch{setCustomRooms([]);}
+    try{setVerifications(JSON.parse(localStorage.getItem("vosi-verification-requests")??"[]"));}catch{setVerifications([]);}
   }, [unlocked]);
 
   useEffect(() => {
@@ -183,6 +187,18 @@ function Admin() {
     if(error){setError(error.message);return;}
     setAdminRooms((items)=>items.filter((item)=>item.id!==id));
   };
+  const deleteCustomRoom=(id:string)=>{
+    const next=customRooms.filter((room)=>room.id!==id);
+    setCustomRooms(next);
+    localStorage.setItem("vosi-custom-rooms",JSON.stringify(next));
+  };
+  const approveVerification=async (request:{userId:string;name:string;nick:string;photoUrl:string;path:string;createdAt:string;status:string})=>{
+    const {error}=await supabase.from("profiles").update({verified:true}).eq("id",request.userId);
+    if(error){setError(error.message);return;}
+    const next=verifications.map((item)=>item.userId===request.userId?{...item,status:"aprobada"}:item);
+    setVerifications(next);
+    localStorage.setItem("vosi-verification-requests",JSON.stringify(next));
+  };
 
   if (!unlocked) {
     return (
@@ -242,6 +258,9 @@ function Admin() {
         </button>
         <button className={tab === "contenido" ? "active" : ""} onClick={() => setTab("contenido")}>
           <Trash2 size={16} /> Contenido
+        </button>
+        <button className={tab === "verificaciones" ? "active" : ""} onClick={() => setTab("verificaciones")}>
+          <CheckCircle2 size={16} /> Verificaciones de Perfil
         </button>
       </div>
       {tab === "comercios" && (
@@ -403,9 +422,35 @@ function Admin() {
                 <button className="admin-delete" onClick={()=>deleteRemoteRoom(room.id)}><Trash2 size={16}/>🗑️ Eliminar</button>
               </article>
             ))}
+            {customRooms.map((room)=>(
+              <article className="admin-row" key={room.id}>
+                <strong>{room.name}</strong>
+                <button className="admin-delete" onClick={()=>deleteCustomRoom(room.id)}><Trash2 size={16}/>🗑️ Eliminar sala</button>
+              </article>
+            ))}
             {adminRooms.length===0&&<p className="muted-copy">No hay salas remotas.</p>}
           </section>
         </>
+      )}
+      {tab === "verificaciones" && (
+        <section className="admin-section card">
+          <div className="admin-section-title"><CheckCircle2 size={20}/><h2>Verificaciones de Perfil</h2><span>{verifications.filter((item)=>item.status==="pendiente").length}</span></div>
+          {verifications.map((item)=>(
+            <article className="admin-row" key={item.userId}>
+              <div>
+                <strong>{item.name||item.nick||item.userId}</strong>
+                <p>Enviada: {new Date(item.createdAt).toLocaleString("es-AR")}</p>
+                {item.photoUrl && <img src={item.photoUrl} alt={`Selfie de verificación de ${item.name}`} className="verification-admin-photo"/>}
+              </div>
+              {item.status==="aprobada" ? (
+                <span className="verified-status">✓ Perfil Verificado</span>
+              ) : (
+                <button className="primary-button" onClick={()=>approveVerification(item)}><CheckCircle2 size={16}/> Aprobar Verificación ✓</button>
+              )}
+            </article>
+          ))}
+          {verifications.length===0&&<p className="muted-copy">No hay solicitudes de verificación.</p>}
+        </section>
       )}
     </main>
   );
