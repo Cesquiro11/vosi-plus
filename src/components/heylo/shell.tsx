@@ -19,6 +19,7 @@ import { communityOptions, imageUrl } from "@/lib/heylo-data";
 import { useSession } from "./session";
 import { Radio } from "./radio";
 import { Avatar, GuidelinesDialog } from "./common";
+import { chatAvatars, getChatIdentity, isFounder } from "@/lib/chat-identity";
 const nav = [
   { to: "/" as const, label: "Muro", subtitle: "Historias que nos conectan", icon: House },
   {
@@ -46,6 +47,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [pautas, setPautas] = useState(false);
   const venue = data.venues[0];
+  const chatIdentity = getChatIdentity(session?.user.id);
+  const selectedAvatar = chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar);
   return (
     <>
       <header className="topbar">
@@ -62,8 +65,14 @@ export function Shell({ children }: { children: ReactNode }) {
           <Radio />
           <div className="topbar-account">
             {active && profile ? (
-              <Link to="/encuentros" search={{ section: "perfil" }}>
-                <Avatar person={profile} size={36} />
+              <Link className="topbar-profile-link" to="/encuentros" search={{ section: "perfil" }}>
+                <span className="topbar-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-label={`Perfil de ${profile.name}`}>
+                  {selectedAvatar?.emoji ?? "😊"}
+                </span>
+                <span className="topbar-profile-name">
+                  {chatIdentity.nickname || profile.name}
+                  {isFounder(session?.user.id) && <small>🏅 Miembro Fundador</small>}
+                </span>
               </Link>
             ) : (
               <button className="secondary-button" onClick={openAuth}>
@@ -81,6 +90,9 @@ export function Shell({ children }: { children: ReactNode }) {
               <strong>
                 {active ? `¡Hola, ${profile?.name.split(" ")[0]}!` : "¡Qué bueno que estés acá!"}
               </strong>
+              {active && isFounder(session?.user.id) && (
+                <small className="founder-inline">🏅 Miembro Fundador</small>
+              )}
               <p>
                 {active
                   ? "Este es tu lugar para conectar."
@@ -266,7 +278,9 @@ export function Shell({ children }: { children: ReactNode }) {
             search={{ section: "perfil" }}
             className={pathname === "/encuentros" ? "selected" : ""}
           >
-            <Avatar person={profile} size={24} />
+            <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">
+              {selectedAvatar?.emoji ?? "😊"}
+            </span>
             <span>Mi Perfil</span>
           </Link>
         ) : (
