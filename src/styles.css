@@ -3322,6 +3322,20 @@ h4,
   .verification-card img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; }
   .verification-admin-photo { width: 180px; height: 130px; object-fit: cover; border-radius: 10px; margin-top: 8px; }
   .verified-status { color: #16794a; font-weight: 800; font-size: 12px; }
+  .wall-emoji-picker { position: absolute; z-index: 30; right: 100px; bottom: 52px; width: 220px; max-height: 180px; overflow-y: auto; display: grid; grid-template-columns: repeat(6,34px); gap: 3px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); box-shadow: var(--shadow-soft); }
+  .wall-emoji-picker button { border: 0; background: transparent; font-size: 19px; width: 34px; height: 34px; }
+  .story-photo.w-full { width: 100%; max-height: 450px; height: auto; object-fit: contain; border-radius: 12px; background: oklch(0.96 0.008 75 / 0.35); }
+  .profile-gallery-section { border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .profile-gallery-section h3 { font-size: 14px; }
+  .profile-gallery-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 8px; }
+  .profile-gallery-item { position: relative; min-width: 0; }
+  .profile-gallery-item img { width: 100%; height: 110px; object-fit: cover; border-radius: 10px; }
+  .profile-gallery-item button { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255,255,255,.92); color: #b42318; font-weight: 900; }
+  .explore-profile-gallery { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; margin: 10px 0; }
+  .explore-profile-gallery img { width: 100%; height: 90px; object-fit: cover; border-radius: 8px; }
+  @media (max-width: 640px) {
+    .profile-gallery-grid, .explore-profile-gallery { grid-template-columns: repeat(5,minmax(0,70px)); justify-content: center; }
+  }
   .mobile-welcome-card {
     display: none;
   }
