@@ -298,10 +298,10 @@ function Chats() {
     <>
       {roomsTab ? (
         <section className="chats-photo-banner">
-          <div className="chats-photo-grid" aria-hidden="true">
-            <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=700&q=85" alt="" />
-            <img src="https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?auto=format&fit=crop&w=700&q=85" alt="" />
-          </div>
+          <img
+            src="https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1200&q=80"
+            alt="Ronda de amigos compartiendo café"
+          />
           <div className="chats-photo-copy">
             <span className="eyebrow"><MessagesSquare size={13} /> SIEMPRE HAY ALGUIEN</span>
             <h1>Hay una charla esperándote.</h1>

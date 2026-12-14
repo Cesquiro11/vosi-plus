@@ -116,17 +116,23 @@ function Meetups() {
   };
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">
-          <MapPin size={13} /> CONECTÁ, TAMBIÉN EN PERSONA
-        </span>
-        <h1>{profileTab ? "Tu perfil, tu esencia." : "Lugares para encontrarse."}</h1>
-        <p>
-          {profileTab
-            ? "Contá quién sos y qué estás buscando."
-            : "Comercios locales que apoyan a Vosi+ y te esperan con beneficios."}
-        </p>
-      </div>
+      <section className="meetups-photo-banner">
+        <img
+          src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80"
+          alt="Cafetería cálida con mesas listas para encontrarse"
+        />
+        <div>
+          <span className="eyebrow">
+            <MapPin size={13} /> CONECTÁ, TAMBIÉN EN PERSONA
+          </span>
+          <h1>{profileTab ? "Tu perfil, tu esencia." : "Lugares para encontrarse."}</h1>
+          <p>
+            {profileTab
+              ? "Contá quién sos y qué estás buscando."
+              : "Comercios locales que apoyan a Vosi+ y te esperan con beneficios."}
+          </p>
+        </div>
+      </section>
       <div className="sub-tabs">
         <Link to="/encuentros" className={!profileTab ? "active" : ""}>
           <Store size={17} />
