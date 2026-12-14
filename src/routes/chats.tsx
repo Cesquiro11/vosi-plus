@@ -34,9 +34,9 @@ const fixedRooms = [
 ];
 const fixedRoomMessageIds: Record<string,string> = {
   "fixed-cafe":"cafe",
-  "fixed-salidas":"historias",
+  "fixed-salidas":"cafe",
   "fixed-aliento":"aliento",
-  "fixed-musica":"musica",
+  "fixed-musica":"music",
   "fixed-age-18":"young",
   "fixed-age-35":"middle",
   "fixed-age-50":"senior",
@@ -81,7 +81,9 @@ function Chats() {
   >(() => {
     if (typeof window === "undefined") return [];
     try {
-      return JSON.parse(localStorage.getItem("vosi-custom-rooms") ?? "[]");
+      return (JSON.parse(localStorage.getItem("vosi-custom-rooms") ?? "[]") as Array<{id:string;name:string;description:string;age_group:string|null;emoji:string;owner_id?:string}>)
+        .filter((room) => !["A tomar algo","Boliche"].includes(room.name))
+        .filter((room, index, rooms) => rooms.findIndex((item) => item.name.trim().toLowerCase() === room.name.trim().toLowerCase()) === index);
     } catch {
       return [];
     }
@@ -100,7 +102,11 @@ function Chats() {
     ...customRooms,
     ...fixedRooms,
     ...data.rooms.filter((room) => !fixedIds.has(room.id) && !["cafe","historias","aliento","musica","young","middle","senior"].includes(room.id)),
-  ];
+  ].filter((room, index, rooms) => rooms.findIndex((item) => item.name.replace(/^[^ ]+ /,"").trim().toLowerCase() === room.name.replace(/^[^ ]+ /,"").trim().toLowerCase()) === index);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    localStorage.setItem("vosi-custom-rooms", JSON.stringify(customRooms));
+  }, [customRooms]);
   const room = allRooms.find((r) => r.id === roomId);
   const allowed =
     !!room && (room.age_group === null || room.age_group === ageRoom(profile?.age ?? 0));
@@ -169,7 +175,7 @@ function Chats() {
           event: "INSERT",
           schema: "public",
           table: "room_messages",
-          filter: `room_id=eq.${roomId}`,
+          filter: `room_id=eq.${fixedRoomMessageIds[roomId!] ?? roomId}`,
         },
         refresh,
       );
@@ -225,9 +231,22 @@ function Chats() {
           }));
           return;
         }
+        const realRoomId = fixedRoomMessageIds[roomId!] ?? roomId!;
+        const existing = await supabase.from("rooms").select("id").eq("id", realRoomId).maybeSingle();
+        if (!existing.data) {
+          const fallbackRoom = fixedRooms.find((item) => item.id === roomId) ?? allRooms.find((item) => item.id === roomId);
+          await supabase.from("rooms").upsert({
+            id: realRoomId,
+            name: fallbackRoom?.name ?? "Sala Vosi+",
+            description: fallbackRoom?.description ?? "Sala abierta de la comunidad.",
+            age_group: fallbackRoom?.age_group ?? null,
+            emoji: fallbackRoom?.emoji ?? "💬",
+            demo_members: 0,
+          } as never, { onConflict: "id" });
+        }
         const { error } = await supabase
           .from("room_messages")
-          .insert({ room_id: fixedRoomMessageIds[roomId!] ?? roomId!, user_id: uid!, body: draft.trim() });
+          .insert({ room_id: realRoomId, user_id: uid!, body: draft.trim() });
         if (error) throw error;
       } else {
         if (!selectedPeer) throw new Error("Elegí una persona para conversar.");

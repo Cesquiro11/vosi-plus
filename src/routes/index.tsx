@@ -46,6 +46,7 @@ function Feed() {
   const welcomeAvatar = chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? "😊";
   const [draft, setDraft] = useState("");
   const [draftTag, setDraftTag] = useState("Charla");
+  const [emojiOpen, setEmojiOpen] = useState(false);
   useEffect(() => {
     if (tag === "Frases Célebres") setDraftTag("Frase Célebre / Positiva");
   }, [tag]);
@@ -209,8 +210,7 @@ function Feed() {
               ref={storyPhotoInput}
               type="file"
               className="file-input"
-              accept="image/jpeg,image/png,image/webp,image/heic"
-              capture="environment"
+              accept="image/*"
               aria-label="Seleccionar foto real para la publicación"
               onChange={(e) => {
                 const selected = e.target.files?.[0];
@@ -222,10 +222,17 @@ function Feed() {
             <button
               className="icon-button"
               aria-label="Agregar un emoji"
-              onClick={() => requireMember(() => setDraft((v) => v + " ☀️"))}
+              onClick={() => requireMember(() => setEmojiOpen((open) => !open))}
             >
               <Smile size={19} />
             </button>
+            {emojiOpen && (
+              <div className="wall-emoji-picker" role="menu" aria-label="Elegir emoji">
+                {["😀","😂","🥰","😍","😎","🤔","😅","😢","🙌","👏","🙏","🤝","❤️","💛","💚","💙","💜","✨","🔥","💯","🎉","☕","🌞","🫶"].map((emoji)=>(
+                  <button type="button" role="menuitem" key={emoji} onClick={()=>{setDraft((value)=>value+` ${emoji}`);setEmojiOpen(false);}}>{emoji}</button>
+                ))}
+              </div>
+            )}
             {active && (
               <select
                 aria-label="Etiqueta de tu historia"
@@ -467,7 +474,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
           width={700}
           height={320}
           bucket="avatars"
-          className="story-photo"
+          className="story-photo w-full max-h-[450px] object-contain rounded-xl bg-muted/20"
         />
       )}
       <footer className="story-footer">

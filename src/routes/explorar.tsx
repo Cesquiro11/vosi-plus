@@ -282,6 +282,16 @@ function Explore() {
               {selected.city} · {selected.intention}
             </p>
             <p>{selected.bio}</p>
+            <div className="explore-profile-gallery">
+              {(() => {
+                try {
+                  const gallery = JSON.parse(localStorage.getItem(`vosi-gallery-${selected.id}`) ?? "[]") as string[];
+                  return gallery.slice(0,5).map((path) => (
+                    <SignedPhoto key={path} photo={path} name={`Galería de ${selected.name}`} width={180} height={180} bucket="avatars"/>
+                  ));
+                } catch { return null; }
+              })()}
+            </div>
             {selected.id.includes("-") ? (
               <Link
                 className="primary-button full"

@@ -8,7 +8,7 @@ import { argentinaLocations, communityOptions, imageUrl, pageHead } from "@/lib/
 import { intentions } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
-import { Avatar, PageError, GuidelinesDialog, Verified } from "@/components/heylo/common";
+import { Avatar, PageError, GuidelinesDialog, SignedPhoto, Verified } from "@/components/heylo/common";
 import { chatAvatars, getChatIdentity, isFounder, saveChatIdentity, shareVosi } from "@/lib/chat-identity";
 export const Route = createFileRoute("/encuentros")({
   validateSearch: z.object({ section: z.string().optional() }),
@@ -313,6 +313,10 @@ function ProfileEditor() {
   const verificationInput = useRef<HTMLInputElement>(null);
   const [verificationPreview, setVerificationPreview] = useState<string | null>(null);
   const [savedPhoto, setSavedPhoto] = useState<string | null>(p.photo);
+  const [gallery, setGallery] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(`vosi-gallery-${p.id}`) ?? "[]").slice(0,5); } catch { return []; }
+  });
+  const galleryInput = useRef<HTMLInputElement>(null);
   const metadataProvince = typeof session?.user.user_metadata?.province === "string" ? session.user.user_metadata.province : "";
   const cityProvince = Object.entries(argentinaLocations).find(([, cities]) => cities.includes(p.city))?.[0] ?? metadataProvince;
   const [province, setProvince] = useState(cityProvince);
@@ -398,6 +402,29 @@ function ProfileEditor() {
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo enviar la selfie."),
   });
+  const addGalleryPhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const remaining = 5 - gallery.length;
+    if (remaining <= 0) { toast.error("La galería puede tener hasta 5 fotos."); return; }
+    const uploaded: string[] = [];
+    for (const file of Array.from(files).slice(0, remaining)) {
+      if (file.size > 8 * 1024 * 1024) { toast.error("Cada foto debe pesar hasta 8 MB."); continue; }
+      const path = `${session!.user.id}/gallery/${crypto.randomUUID()}`;
+      const result = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: true });
+      if (!result.error) uploaded.push(path);
+    }
+    if (!uploaded.length) { toast.error("No se pudieron subir las fotos."); return; }
+    const next = [...gallery, ...uploaded].slice(0, 5);
+    setGallery(next);
+    localStorage.setItem(`vosi-gallery-${p.id}`, JSON.stringify(next));
+    toast.success("Fotos agregadas a tu galería.");
+  };
+  const removeGalleryPhoto = (path: string) => {
+    const next = gallery.filter((item) => item !== path);
+    setGallery(next);
+    localStorage.setItem(`vosi-gallery-${p.id}`, JSON.stringify(next));
+    void supabase.storage.from("avatars").remove([path]);
+  };
   return (
     <section className="profile-editor card">
       <div className="profile-photo-row">
@@ -437,7 +464,7 @@ function ProfileEditor() {
             ref={file}
             type="file"
             className="file-input"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             aria-label="Seleccionar foto de perfil"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -449,6 +476,29 @@ function ProfileEditor() {
           />
         </div>
       </div>
+      <section className="profile-gallery-section">
+        <h3>Mi Galería de Fotos (hasta 5 fotos)</h3>
+        <input
+          ref={galleryInput}
+          type="file"
+          accept="image/*"
+          multiple
+          className="file-input"
+          aria-label="Agregar fotos a la galería"
+          onChange={(e) => void addGalleryPhotos(e.target.files)}
+        />
+        <button type="button" className="secondary-button" onClick={() => galleryInput.current?.click()} disabled={gallery.length >= 5}>
+          <Camera size={15}/> Agregar fotos
+        </button>
+        <div className="profile-gallery-grid">
+          {gallery.map((path) => (
+            <div className="profile-gallery-item" key={path}>
+              <SignedPhoto photo={path} name="Foto de mi galería" width={180} height={180} bucket="avatars"/>
+              <button type="button" aria-label="Borrar foto" onClick={() => removeGalleryPhoto(path)}>X</button>
+            </div>
+          ))}
+        </div>
+      </section>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -517,7 +567,7 @@ function ProfileEditor() {
             <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2.5">
               {chatAvatars.map((avatar) => (
                 <button type="button"                 className={`text-black dark:text-white text-2xl flex items-center justify-center leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
-                  <span aria-hidden="true">{avatar.emoji}</span>
+                  <span aria-hidden="true" style={{fontSize:"24px",lineHeight:1,opacity:1,display:"inline-block"}}>{avatar.emoji}</span>
                 </button>
               ))}
             </div>
@@ -529,8 +579,7 @@ function ProfileEditor() {
             <input
               ref={verificationInput}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="user"
+              accept="image/*"
               className="file-input"
               onChange={(e) => {
                 const f=e.target.files?.[0];
