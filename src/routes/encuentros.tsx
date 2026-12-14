@@ -438,7 +438,7 @@ function ProfileEditor() {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </label>
-        <div className="profile-location-fields">
+        <div className="profile-location-fields grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label>
             Provincia
             <select value={province} onChange={(e) => { setProvince(e.target.value); setForm({ ...form, city: "" }); }}>
@@ -486,9 +486,10 @@ function ProfileEditor() {
           </label>
           <div>
             <span>Avatar de chat opcional</span>
+            <button type="button" className="secondary-button full" onClick={() => setChatAvatar("")}>📷 Usar mi foto de perfil (sin avatar)</button>
             <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2.5">
               {chatAvatars.map((avatar) => (
-                <button type="button" className={`flex items-center justify-center text-2xl leading-none select-none ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
+                <button type="button" className={`flex items-center justify-center text-2xl leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
                   <span aria-hidden="true">{avatar.emoji}</span>
                 </button>
               ))}
@@ -501,7 +502,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          className="secondary-button invite-button whitespace-normal text-center h-auto py-3 px-4 w-full"
+          className="secondary-button invite-button whitespace-normal h-auto py-3 px-4 w-full text-center"
           onClick={async () => {
             try {
               await shareVosi();

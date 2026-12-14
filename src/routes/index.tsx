@@ -339,8 +339,15 @@ function Feed() {
 function StoryCard({ story, data }: { story: Community["stories"][number]; data: Community }) {
   const { session, requireMember } = useSession();
   const qc = useQueryClient();
+  const foundProfile = data.profiles.find((p) => p.id === story.user_id) as
+    | (typeof data.profiles[number] & { full_name?: string; nick?: string; avatar_url?: string })
+    | undefined;
   const author = data.people.find((p) => p.id === story.demo_profile_id) ??
-    data.profiles.find((p) => p.id === story.user_id) ?? {
+    (foundProfile ? {
+      ...foundProfile,
+      name: foundProfile.full_name?.trim() || foundProfile.nick?.trim() || foundProfile.name,
+      photo: foundProfile.avatar_url || foundProfile.photo,
+    } : null) ?? {
       id: story.user_id ?? "example",
       name: "Una nueva amistad",
       photo: null,
@@ -406,6 +413,18 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
     },
     onError: () => toast.error("No pudimos enviar el comentario."),
   });
+  const removeStory = useMutation({
+    mutationFn: async () => {
+      if (!session?.user.id || story.user_id !== session.user.id) throw new Error("Solo el autor puede eliminar esta publicación.");
+      const { error } = await supabase.from("stories").delete().eq("id", story.id).eq("user_id", session.user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["community"] });
+      toast.success("Publicación eliminada.");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo eliminar la publicación."),
+  });
   return (
     <article className={`story-card card ${story.tag === "Frase Célebre / Positiva" ? "celebrated-quote-card" : ""}`}>
       {story.tag === "Frase Célebre / Positiva" && <span className="quote-mark" aria-hidden="true">“</span>}
@@ -434,7 +453,11 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
                 : "🌿"}{" "}
           {story.tag}
         </span>
-        <SafetyMenu targetId={author.id} name={author.name} />
+        <SafetyMenu
+          targetId={author.id}
+          name={author.name}
+          onDelete={session?.user.id && story.user_id === session.user.id ? () => removeStory.mutate() : undefined}
+        />
       </header>
       <p className="story-body">{story.body}</p>
       {story.image && (

@@ -32,6 +32,15 @@ const fixedRooms = [
   { id: "fixed-age-35", name: "35 a 50 años", description: "Sala habilitada para usuarios de 35 a 50 años.", age_group: "middle", emoji: "35" },
   { id: "fixed-age-50", name: "50 años en adelante", description: "Sala habilitada para usuarios de 50 años en adelante.", age_group: "senior", emoji: "50" },
 ];
+const fixedRoomMessageIds: Record<string,string> = {
+  "fixed-cafe":"cafe",
+  "fixed-salidas":"historias",
+  "fixed-aliento":"aliento",
+  "fixed-musica":"musica",
+  "fixed-age-18":"young",
+  "fixed-age-35":"middle",
+  "fixed-age-50":"senior",
+};
 
 export const Route = createFileRoute("/chats")({
   validateSearch: z.object({
@@ -67,6 +76,7 @@ function Chats() {
       description: string;
       age_group: string | null;
       emoji: string;
+      owner_id?: string;
     }>
   >(() => {
     if (typeof window === "undefined") return [];
@@ -102,7 +112,7 @@ function Chats() {
       const { data, error } = await supabase
         .from("room_messages")
         .select("*")
-        .eq("room_id", roomId!)
+        .eq("room_id", fixedRoomMessageIds[roomId!] ?? roomId!)
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -217,7 +227,7 @@ function Chats() {
         }
         const { error } = await supabase
           .from("room_messages")
-          .insert({ room_id: roomId!, user_id: uid!, body: draft.trim() });
+          .insert({ room_id: fixedRoomMessageIds[roomId!] ?? roomId!, user_id: uid!, body: draft.trim() });
         if (error) throw error;
       } else {
         if (!selectedPeer) throw new Error("Elegí una persona para conversar.");
@@ -274,6 +284,7 @@ function Chats() {
       name: roomTitle.trim(),
       description: roomSuggestion.trim() || roomTitle.trim(),
       age_group: audienceAge,
+      owner_id: uid!,
       emoji: roomSuggestion.includes("camin")
         ? "🌿"
         : roomSuggestion.includes("Bicic")
@@ -297,7 +308,7 @@ function Chats() {
   return (
     <>
       {roomsTab ? (
-        <section className="chats-photo-banner">
+        <section className="chats-photo-banner h-auto min-h-[165px] py-5">
           <img
             src="https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1200&q=80"
             alt="Ronda de amigos compartiendo café"
@@ -521,13 +532,14 @@ function Chats() {
             {allRooms
               .filter((r) => r.age_group === null)
               .map((r) => (
-                <button
-                  className="room-card card"
-                  key={r.id}
-                  onClick={() =>
-                    requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
-                  }
-                >
+                <div className="room-card card" key={r.id}>
+                  <button
+                    type="button"
+                    className="room-card-open"
+                    onClick={() =>
+                      requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
+                    }
+                  >
                   <span className={`room-emoji emoji-${r.id}`}>{r.emoji}</span>
                   <h3>{r.name}</h3>
                   <p>{r.description}</p>
@@ -536,7 +548,22 @@ function Chats() {
                     Sala abierta · +18
                   </span>
                   <span className="text-link">Entrar a la charla →</span>
-                </button>
+                  </button>
+                  {r.id.startsWith("custom-") && "owner_id" in r && r.owner_id === uid && (
+                    <button
+                      type="button"
+                      className="room-delete-button"
+                      onClick={() => {
+                        const updated = customRooms.filter((room) => room.id !== r.id);
+                        setCustomRooms(updated);
+                        localStorage.setItem("vosi-custom-rooms", JSON.stringify(updated));
+                        toast.success("Sala eliminada.");
+                      }}
+                    >
+                      🗑️ Eliminar
+                    </button>
+                  )}
+                </div>
               ))}
           </div>
           <div className="rooms-section-title">

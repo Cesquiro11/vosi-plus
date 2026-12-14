@@ -69,7 +69,9 @@ function Admin() {
     }
   });
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"comercios" | "reportes">("comercios");
+  const [tab, setTab] = useState<"comercios" | "reportes" | "contenido">("comercios");
+  const [stories, setStories] = useState<Array<{ id:string; body:string; tag:string; user_id:string|null }>>([]);
+  const [adminRooms, setAdminRooms] = useState<Array<{ id:string; name:string }>>([]);
   const [failedAttempts, setFailedAttempts] = useState(() =>
     typeof window === "undefined" ? 0 : Number(sessionStorage.getItem("vosi-admin-fails") ?? "0"),
   );
@@ -92,6 +94,8 @@ function Admin() {
         const remote = (data ?? []).map((row) => row.user_id);
         return [...new Set([...ids, ...remote])];
       }));
+    supabase.from("stories").select("id,body,tag,user_id").order("created_at",{ascending:false}).then(({data})=>setStories((data as Array<{id:string;body:string;tag:string;user_id:string|null}>|null)??[]));
+    supabase.from("rooms").select("id,name").then(({data})=>setAdminRooms((data as Array<{id:string;name:string}>|null)??[]));
   }, [unlocked]);
 
   useEffect(() => {
@@ -169,6 +173,16 @@ function Admin() {
       return next;
     });
   };
+  const deleteStory = async (id:string) => {
+    const {error}=await supabase.from("stories").delete().eq("id",id);
+    if(error){setError(error.message);return;}
+    setStories((items)=>items.filter((item)=>item.id!==id));
+  };
+  const deleteRemoteRoom = async (id:string) => {
+    const {error}=await supabase.from("rooms").delete().eq("id",id);
+    if(error){setError(error.message);return;}
+    setAdminRooms((items)=>items.filter((item)=>item.id!==id));
+  };
 
   if (!unlocked) {
     return (
@@ -225,6 +239,9 @@ function Admin() {
         </button>
         <button className={tab === "reportes" ? "active" : ""} onClick={() => setTab("reportes")}>
           <UserRound size={16} /> Reportes de Usuarios
+        </button>
+        <button className={tab === "contenido" ? "active" : ""} onClick={() => setTab("contenido")}>
+          <Trash2 size={16} /> Contenido
         </button>
       </div>
       {tab === "comercios" && (
@@ -365,6 +382,30 @@ function Admin() {
             ))
           )}
         </section>
+      )}
+      {tab === "contenido" && (
+        <>
+          <section className="admin-section card">
+            <div className="admin-section-title"><Trash2 size={20}/><h2>Publicaciones y frases</h2><span>{stories.length}</span></div>
+            {stories.map((story)=>(
+              <article className="admin-row" key={story.id}>
+                <div><strong>{story.tag}</strong><p>{story.body.slice(0,180)}</p></div>
+                <button className="admin-delete" onClick={()=>deleteStory(story.id)}><Trash2 size={16}/>🗑️ Eliminar</button>
+              </article>
+            ))}
+            {stories.length===0&&<p className="muted-copy">No hay publicaciones remotas.</p>}
+          </section>
+          <section className="admin-section card">
+            <div className="admin-section-title"><Trash2 size={20}/><h2>Salas</h2><span>{adminRooms.length}</span></div>
+            {adminRooms.map((room)=>(
+              <article className="admin-row" key={room.id}>
+                <strong>{room.name}</strong>
+                <button className="admin-delete" onClick={()=>deleteRemoteRoom(room.id)}><Trash2 size={16}/>🗑️ Eliminar</button>
+              </article>
+            ))}
+            {adminRooms.length===0&&<p className="muted-copy">No hay salas remotas.</p>}
+          </section>
+        </>
       )}
     </main>
   );
