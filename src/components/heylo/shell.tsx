@@ -70,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {selectedAvatar ? (
                   <span className="topbar-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-label={`Perfil de ${profile.name}`}>{selectedAvatar.emoji}</span>
                 ) : (
-                  <Avatar person={profile} size={36} />
+                  <Avatar person={{...profile, photo: (session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile.photo}} size={36} />
                 )}
                 <span className="topbar-profile-name">
                   {chatIdentity.nickname || profile.name}
@@ -292,7 +292,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {selectedAvatar ? (
               <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{selectedAvatar.emoji}</span>
             ) : (
-              <Avatar person={profile} size={24} />
+              <Avatar person={{...profile, photo: (session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile.photo}} size={24} />
             )}
             <span>Mi Perfil</span>
           </Link>

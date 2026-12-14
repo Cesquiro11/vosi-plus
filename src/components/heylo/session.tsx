@@ -74,7 +74,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
    city:profile.data?.city ?? '',
    bio:profile.data?.bio ?? '',
    intention:profile.data?.intention ?? 'Amistad',
-   photo:profile.data?.photo ?? (typeof metadata.avatar==='string'?metadata.avatar:null),
+   photo:(typeof metadata.photo_url==='string'?metadata.photo_url:null) ?? profile.data?.photo ?? null,
    age:profile.data?.age ?? null,
    verified:profile.data?.verified ?? false,
   };

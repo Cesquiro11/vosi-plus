@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Music2, Play, Pause, Volume2, ChevronDown } from "lucide-react";
 const stations = [
   {
@@ -34,6 +35,17 @@ export function Radio() {
   const [volume, setVolume] = useState(0.35);
   const [error, setError] = useState("");
   const audio = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        audio.current?.pause();
+        if (audio.current) audio.current.currentTime = 0;
+        setPlaying(false);
+        setExpanded(false);
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
   const station = stations[index] ?? stations[0]!;
   async function toggle() {
     setError("");
