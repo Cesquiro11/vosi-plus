@@ -372,6 +372,8 @@ function ProfileEditor() {
       if (uploadError) throw new Error(uploadError.message);
       setSavedPhoto(path);
       setPhotoPreview(URL.createObjectURL(uploadFile));
+      await supabase.auth.updateUser({ data: { photo_url: path, avatar: "" } });
+      saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: "" });
       await save.mutateAsync({ photo: path });
     },
     onError: () => toast.error("Usá una imagen JPG, PNG o WebP de hasta 5 MB."),
@@ -424,6 +426,15 @@ function ProfileEditor() {
     setGallery(next);
     localStorage.setItem(`vosi-gallery-${p.id}`, JSON.stringify(next));
     void supabase.storage.from("avatars").remove([path]);
+  };
+  const setMainPhoto = async (path: string) => {
+    setSavedPhoto(path);
+    setPhotoPreview(null);
+    await supabase.from("profiles").update({ photo: path }).eq("id", p.id);
+    await supabase.auth.updateUser({ data: { avatar: "", photo_url: path } });
+    saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: "" });
+    qc.invalidateQueries({ queryKey: ["account"] });
+    toast.success("Foto principal actualizada.");
   };
   return (
     <section className="profile-editor card">
@@ -495,6 +506,7 @@ function ProfileEditor() {
             <div className="profile-gallery-item" key={path}>
               <SignedPhoto photo={path} name="Foto de mi galería" width={180} height={180} bucket="avatars"/>
               <button type="button" aria-label="Borrar foto" onClick={() => removeGalleryPhoto(path)}>X</button>
+              <button type="button" className="gallery-main-button" aria-label="Usar como foto principal" onClick={() => void setMainPhoto(path)}>⭐ Principal</button>
             </div>
           ))}
         </div>
@@ -564,10 +576,10 @@ function ProfileEditor() {
           <div>
             <span>Avatar de chat opcional</span>
             <button type="button" className="secondary-button full" onClick={() => setChatAvatar("")}>📷 Usar mi foto de perfil (sin avatar)</button>
-            <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+            <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2">
               {chatAvatars.map((avatar) => (
                 <button type="button"                 className={`text-black dark:text-white text-2xl flex items-center justify-center leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
-                  <span aria-hidden="true" style={{fontSize:"24px",lineHeight:1,opacity:1,display:"inline-block"}}>{avatar.emoji}</span>
+                  <span aria-hidden="true" style={{fontSize:"24px",lineHeight:"1",color:"#111827",opacity:1,display:"inline-block"}}>{avatar.emoji}</span>
                 </button>
               ))}
             </div>

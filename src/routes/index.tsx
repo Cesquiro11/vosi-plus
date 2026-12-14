@@ -112,7 +112,7 @@ function Feed() {
   return (
     <>
       {active && profile && (
-        <div className="mobile-welcome-card justify-between gap-4 px-4">
+        <div className="mobile-welcome-card flex flex-wrap items-center justify-between gap-4 w-full px-4">
           <span className="mobile-welcome-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{welcomeAvatar}</span>
           <strong>¡Hola, {chatIdentity.nickname || profile.name}! {isFounder(session?.user.id) ? "🏅 Miembro Fundador" : ""}</strong>
           <button type="button" onClick={signOut}>Cerrar sesión</button>
@@ -194,7 +194,7 @@ function Feed() {
             maxLength={3000}
           />
         </div>
-        <div className="composer-bottom">
+        <div className="composer-bottom relative">
           <span className="composer-hint">
             <Heart size={15} /> Tu historia puede hacerle bien a alguien.
           </span>
@@ -227,7 +227,7 @@ function Feed() {
               <Smile size={19} />
             </button>
             {emojiOpen && (
-              <div className="wall-emoji-picker" role="menu" aria-label="Elegir emoji">
+              <div className="wall-emoji-picker top-full mt-2 left-0 z-50" role="menu" aria-label="Elegir emoji">
                 {["😀","😂","🥰","😍","😎","🤔","😅","😢","🙌","👏","🙏","🤝","❤️","💛","💚","💙","💜","✨","🔥","💯","🎉","☕","🌞","🫶"].map((emoji)=>(
                   <button type="button" role="menuitem" key={emoji} onClick={()=>{setDraft((value)=>value+` ${emoji}`);setEmojiOpen(false);}}>{emoji}</button>
                 ))}
@@ -347,13 +347,13 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
   const { session, requireMember } = useSession();
   const qc = useQueryClient();
   const foundProfile = data.profiles.find((p) => p.id === story.user_id) as
-    | (typeof data.profiles[number] & { full_name?: string; nick?: string; avatar_url?: string })
+    | (typeof data.profiles[number] & { full_name?: string; nick?: string; avatar_url?: string; photo_url?: string })
     | undefined;
   const author = data.people.find((p) => p.id === story.demo_profile_id) ??
     (foundProfile ? {
       ...foundProfile,
       name: foundProfile.full_name?.trim() || foundProfile.nick?.trim() || foundProfile.name,
-      photo: foundProfile.avatar_url || foundProfile.photo,
+      photo: foundProfile.photo_url || foundProfile.avatar_url || foundProfile.photo,
     } : null) ?? {
       id: story.user_id ?? "example",
       name: "Una nueva amistad",
