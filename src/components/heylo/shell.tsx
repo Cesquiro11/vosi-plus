@@ -45,6 +45,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data } = useSuspenseQuery(communityOptions);
   const { session, profile, active, openAuth, signOut, ready } = useSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const routeSearch = useRouterState({ select: (s) => s.location.search }) as { section?: string };
   const [pautas, setPautas] = useState(false);
   const venue = data.venues[0];
   const chatIdentity = getChatIdentity(session?.user.id);
@@ -267,7 +268,15 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <nav aria-label="Navegación móvil" className="bottom-nav">
         {nav.map((item) => (
-          <Link key={item.to} to={item.to} className={pathname === item.to ? "selected" : ""}>
+          <Link
+            key={item.to}
+            to={item.to}
+            className={
+              pathname === item.to && !(item.to === "/encuentros" && routeSearch.section === "perfil")
+                ? "selected"
+                : ""
+            }
+          >
             <item.icon size={22} />
             <span>{item.label === "Encuentros y Perfil" ? "Encuentros" : item.label}</span>
           </Link>
@@ -276,7 +285,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link
             to="/encuentros"
             search={{ section: "perfil" }}
-            className={pathname === "/encuentros" ? "selected" : ""}
+            className={pathname === "/encuentros" && routeSearch.section === "perfil" ? "selected" : ""}
           >
             <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">
               {selectedAvatar?.emoji ?? "😊"}
