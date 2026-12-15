@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { communityOptions, pageHead } from "@/lib/heylo-data";
-import { ageRoom } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
@@ -26,7 +25,7 @@ import { chatAvatars, getChatIdentity, isFounder } from "@/lib/chat-identity";
 const fixedRooms = [
   { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕" },
   { id: "fixed-salidas", name: "🧭 ¿Qué sale hoy? (Salidas y planes)", description: "Ideas de actividades y planes para compartir.", age_group: null, emoji: "🧭" },
-  { id: "fixed-historias", name: "💬 Historias y palabras de aliento", description: "Un espacio amable para escuchar y acompañar.", age_group: null, emoji: "💬" },
+  { id: "fixed-historias", name: "💬 Historias y anécdotas", description: "Un espacio amable para escuchar y acompañar.", age_group: null, emoji: "💬" },
   { id: "fixed-musica", name: "🎶 Música, recuerdos y recomendaciones", description: "Canciones, recuerdos y recomendaciones para compartir.", age_group: null, emoji: "🎶" },
   { id: "fixed-18-35", name: "18 a 35 años", description: "Sala habilitada para usuarios de 18 a 35 años.", age_group: "young", emoji: "18" },
   { id: "fixed-35-50", name: "35 a 50 años", description: "Sala habilitada para usuarios de 35 a 50 años.", age_group: "middle", emoji: "35" },
@@ -108,8 +107,17 @@ function Chats() {
     localStorage.setItem("vosi-custom-rooms", JSON.stringify(customRooms));
   }, [customRooms]);
   const room = allRooms.find((r) => r.id === roomId);
+  const birthDate = typeof session?.user.user_metadata?.birth_date === "string" ? session.user.user_metadata.birth_date : "";
+  const birth = birthDate ? new Date(`${birthDate}T12:00:00`) : null;
+  const today = new Date();
+  let userAge = profile?.age ?? 0;
+  if (birth && !Number.isNaN(birth.getTime())) {
+    userAge = today.getFullYear() - birth.getFullYear();
+    if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) userAge--;
+  }
+  const birthAgeGroup = userAge <= 35 ? "young" : userAge <= 50 ? "middle" : "senior";
   const allowed =
-    !!room && (room.age_group === null || room.age_group === ageRoom(profile?.age ?? 0));
+    !!room && (room.age_group === null || room.age_group === birthAgeGroup);
   const selectedPeer = data.profiles.find((p) => p.id === peer);
   const roomsMessages = useQuery({
     queryKey: ["room-messages", roomId, uid],
@@ -247,7 +255,20 @@ function Chats() {
         const { error } = await supabase
           .from("room_messages")
           .insert({ room_id: realRoomId, user_id: uid!, body: draft.trim() });
-        if (error) throw error;
+        setCustomMessages((prev) => ({
+          ...prev,
+          [realRoomId]: [
+            ...(prev[realRoomId] ?? []),
+            { id: crypto.randomUUID(), body: draft.trim(), user_id: uid! },
+          ],
+        }));
+        try {
+          localStorage.setItem(
+            `vosi-room-backup-${realRoomId}`,
+            JSON.stringify([...(JSON.parse(localStorage.getItem(`vosi-room-backup-${realRoomId}`) ?? "[]")), { id: crypto.randomUUID(), body: draft.trim(), user_id: uid! }]),
+          );
+        } catch {}
+        if (error) console.error("[Vosi+] Mensaje fijo no persistió en Supabase; respaldo local activado:", error);
       } else {
         if (!selectedPeer) throw new Error("Elegí una persona para conversar.");
         const { error } = await supabase
@@ -284,9 +305,12 @@ function Chats() {
   const peers = [
     ...new Set(direct.data?.map((m) => (m.sender_id === uid ? m.recipient_id : m.sender_id)) ?? []),
   ];
+  const roomBackup = roomId && typeof window !== "undefined"
+    ? (() => { try { return JSON.parse(localStorage.getItem(`vosi-room-backup-${roomId}`) ?? "[]"); } catch { return []; } })()
+    : [];
   const roomMessages = roomId?.startsWith("custom-")
     ? (customMessages[roomId] ?? [])
-    : (roomsMessages.data ?? []);
+    : [...(roomsMessages.data ?? []), ...((customMessages[roomId ?? ""] ?? [])), ...roomBackup].filter((m, index, rows) => rows.findIndex((item) => item.id === m.id) === index);
   const createRoom = () => {
     if (!active) {
       openAuth();
@@ -557,7 +581,7 @@ function Chats() {
                   <button
                     type="button"
                     className="room-card-open"
-                    disabled={active && r.age_group !== null && r.age_group !== ageRoom(profile?.age ?? 0)}
+                    disabled={active && r.age_group !== null && r.age_group !== birthAgeGroup}
                     onClick={() =>
                       requireMember(() => navigate({ search: { tab: "salas", room: r.id } }))
                     }
@@ -565,7 +589,7 @@ function Chats() {
                   <span className={`room-emoji emoji-${r.id}`}>{r.emoji}</span>
                   <h3>{r.name}</h3>
                   <p>{r.description}</p>
-                  {r.age_group && active && r.age_group !== ageRoom(profile?.age ?? 0) && (
+                  {r.age_group && active && r.age_group !== birthAgeGroup && (
                     <span className="room-members"><LockKeyhole size={14}/> Sala bloqueada por rango de edad</span>
                   )}
                   <span className="room-members">

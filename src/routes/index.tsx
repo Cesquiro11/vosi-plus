@@ -21,7 +21,7 @@ import { sponsoredAfter } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
 import { Avatar, Verified, SafetyMenu, PageError, SignedPhoto } from "@/components/heylo/common";
-import { chatAvatars, getChatIdentity, isFounder, shareVosi } from "@/lib/chat-identity";
+import { getChatIdentity, isFounder, shareVosi } from "@/lib/chat-identity";
 const friendsPhoto =
   "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=88";
 
@@ -43,7 +43,20 @@ function Feed() {
   const navigate = Route.useNavigate();
   const { active, profile, openAuth, session, requireMember, signOut } = useSession();
   const chatIdentity = getChatIdentity(session?.user.id);
-  const welcomeAvatar = chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? "😊";
+  const [liveProfilePhoto,setLiveProfilePhoto]=useState<string|null>(
+    (session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null
+  );
+  useEffect(()=>{
+    setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
+  },[session?.user.id,session?.user.user_metadata,profile?.photo]);
+  useEffect(()=>{
+    const update=(event:Event)=>{
+      const detail=(event as CustomEvent<{userId:string;photo:string}>).detail;
+      if(detail.userId===session?.user.id)setLiveProfilePhoto(detail.photo);
+    };
+    window.addEventListener("vosi-profile-photo-updated",update);
+    return()=>window.removeEventListener("vosi-profile-photo-updated",update);
+  },[session?.user.id]);
   const [draft, setDraft] = useState("");
   const [draftTag, setDraftTag] = useState("Charla");
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -113,7 +126,7 @@ function Feed() {
     <>
       {active && profile && (
         <div className="mobile-welcome-card flex flex-wrap items-center justify-between gap-4 w-full px-4">
-          <span className="mobile-welcome-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{welcomeAvatar}</span>
+          <Avatar person={{...profile, photo: liveProfilePhoto ?? profile.photo}} size={36} />
           <strong>¡Hola, {chatIdentity.nickname || profile.name}! {isFounder(session?.user.id) ? "🏅 Miembro Fundador" : ""}</strong>
           <button type="button" onClick={signOut}>Cerrar sesión</button>
         </div>
@@ -181,7 +194,7 @@ function Feed() {
       </div>
       <section className="composer card">
         <div className="composer-top">
-          <Avatar person={profile ?? { name: "Vos", photo: null }} size={42} />
+          <Avatar person={profile ? {...profile, photo:liveProfilePhoto ?? profile.photo} : { name: "Vos", photo: null }} size={42} />
           <textarea
             aria-label="Compartí tu historia"
             placeholder="¿Qué te gustaría compartir hoy?"
@@ -227,7 +240,7 @@ function Feed() {
               <Smile size={19} />
             </button>
             {emojiOpen && (
-              <div className="wall-emoji-picker top-full mt-2 left-0 z-50" role="menu" aria-label="Elegir emoji">
+              <div className="wall-emoji-picker mt-2 p-3 rounded-xl border bg-background shadow-md grid grid-cols-6 sm:grid-cols-8 gap-2 w-full" role="menu" aria-label="Elegir emoji">
                 {["😀","😂","🥰","😍","😎","🤔","😅","😢","🙌","👏","🙏","🤝","❤️","💛","💚","💙","💜","✨","🔥","💯","🎉","☕","🌞","🫶"].map((emoji)=>(
                   <button type="button" role="menuitem" key={emoji} onClick={()=>{setDraft((value)=>value+` ${emoji}`);setEmojiOpen(false);}}>{emoji}</button>
                 ))}
@@ -474,7 +487,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
           width={700}
           height={320}
           bucket="avatars"
-          className="story-photo w-full max-h-[450px] object-contain rounded-xl bg-muted/20"
+          className="story-photo w-full max-h-[480px] object-contain rounded-xl bg-black/5"
         />
       )}
       <footer className="story-footer">

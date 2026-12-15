@@ -336,6 +336,10 @@ function ProfileEditor() {
         .eq("id", p.id);
       if (error) throw error;
       await supabase.auth.updateUser({ data: { province, city: form.city } });
+      if (photo) {
+        localStorage.setItem(`vosi-profile-photo-${p.id}`, photo);
+        window.dispatchEvent(new CustomEvent("vosi-profile-photo-updated",{detail:{userId:p.id,photo}}));
+      }
     },
     onSuccess: () => {
       saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: chatAvatar });
@@ -373,6 +377,8 @@ function ProfileEditor() {
       setSavedPhoto(path);
       setPhotoPreview(URL.createObjectURL(uploadFile));
       await supabase.auth.updateUser({ data: { photo_url: path, avatar: "" } });
+      localStorage.setItem(`vosi-profile-photo-${p.id}`, path);
+      window.dispatchEvent(new CustomEvent("vosi-profile-photo-updated",{detail:{userId:p.id,photo:path}}));
       saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: "" });
       await save.mutateAsync({ photo: path });
     },
@@ -428,16 +434,24 @@ function ProfileEditor() {
     void supabase.storage.from("avatars").remove([path]);
   };
   const setMainPhoto = async (path: string) => {
+    const previous = savedPhoto;
+    const nextGallery = [...gallery.filter((item) => item !== path)];
+    if (previous && previous !== path && !nextGallery.includes(previous)) nextGallery.unshift(previous);
+    const bounded = nextGallery.slice(0,5);
+    setGallery(bounded);
+    localStorage.setItem(`vosi-gallery-${p.id}`, JSON.stringify(bounded));
     setSavedPhoto(path);
     setPhotoPreview(null);
     await supabase.from("profiles").update({ photo: path }).eq("id", p.id);
     await supabase.auth.updateUser({ data: { avatar: "", photo_url: path } });
+    localStorage.setItem(`vosi-profile-photo-${p.id}`, path);
+    window.dispatchEvent(new CustomEvent("vosi-profile-photo-updated",{detail:{userId:p.id,photo:path}}));
     saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: "" });
     qc.invalidateQueries({ queryKey: ["account"] });
     toast.success("Foto principal actualizada.");
   };
   return (
-    <section className="profile-editor card">
+    <section className="profile-editor card overflow-x-hidden w-full max-w-full">
       <div className="profile-photo-row">
         {photoPreview ? <img className="profile-photo-preview" src={photoPreview} alt="Vista previa de tu foto" /> : <Avatar person={p} size={88} />}
         <div>
@@ -501,10 +515,10 @@ function ProfileEditor() {
         <button type="button" className="secondary-button" onClick={() => galleryInput.current?.click()} disabled={gallery.length >= 5}>
           <Camera size={15}/> Agregar fotos
         </button>
-        <div className="profile-gallery-grid">
+        <div className="profile-gallery-grid grid grid-cols-2 sm:grid-cols-3 gap-3">
           {gallery.map((path) => (
             <div className="profile-gallery-item" key={path}>
-              <SignedPhoto photo={path} name="Foto de mi galería" width={180} height={180} bucket="avatars"/>
+              <SignedPhoto photo={path} name="Foto de mi galería" width={180} height={180} bucket="avatars" className="aspect-square object-cover rounded-xl"/>
               <button type="button" aria-label="Borrar foto" onClick={() => removeGalleryPhoto(path)}>X</button>
               <button type="button" className="gallery-main-button" aria-label="Usar como foto principal" onClick={() => void setMainPhoto(path)}>⭐ Principal</button>
             </div>
@@ -527,7 +541,7 @@ function ProfileEditor() {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </label>
-        <div className="profile-location-fields grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="profile-location-fields grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
           <label>
             Provincia
             <select value={province} onChange={(e) => { setProvince(e.target.value); setForm({ ...form, city: "" }); }}>
@@ -576,7 +590,7 @@ function ProfileEditor() {
           <div>
             <span>Avatar de chat opcional</span>
             <button type="button" className="secondary-button full" onClick={() => setChatAvatar("")}>📷 Usar mi foto de perfil (sin avatar)</button>
-            <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2 w-full">
               {chatAvatars.map((avatar) => (
                 <button type="button"                 className={`text-black dark:text-white text-2xl flex items-center justify-center leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
                   <span aria-hidden="true" style={{fontSize:"24px",lineHeight:"1",color:"#111827",opacity:1,display:"inline-block"}}>{avatar.emoji}</span>
@@ -611,7 +625,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          className="secondary-button invite-button whitespace-normal h-auto py-3 px-4 w-full text-center"
+          className="secondary-button invite-button w-full whitespace-normal h-auto py-3 px-3 text-xs sm:text-sm text-center"
           onClick={async () => {
             try {
               await shareVosi();
