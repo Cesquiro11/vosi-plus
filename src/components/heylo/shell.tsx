@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -50,6 +50,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const venue = data.venues[0];
   const chatIdentity = getChatIdentity(session?.user.id);
   const selectedAvatar = chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar);
+  const [liveProfilePhoto,setLiveProfilePhoto]=useState<string|null>(profile?.photo ?? null);
+  useEffect(()=>{
+    setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
+  },[session?.user.id,session?.user.user_metadata,profile?.photo]);
+  useEffect(()=>{
+    const update=(event:Event)=>{
+      const detail=(event as CustomEvent<{userId:string;photo:string}>).detail;
+      if(detail.userId===session?.user.id)setLiveProfilePhoto(detail.photo);
+    };
+    window.addEventListener("vosi-profile-photo-updated",update);
+    return()=>window.removeEventListener("vosi-profile-photo-updated",update);
+  },[session?.user.id]);
   return (
     <>
       <header className="topbar">
@@ -70,7 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {selectedAvatar ? (
                   <span className="topbar-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-label={`Perfil de ${profile.name}`}>{selectedAvatar.emoji}</span>
                 ) : (
-                  <Avatar person={{...profile, photo: (session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile.photo}} size={36} />
+                  <Avatar person={{...profile, photo: liveProfilePhoto ?? profile.photo}} size={36} />
                 )}
                 <span className="topbar-profile-name">
                   {chatIdentity.nickname || profile.name}
@@ -292,7 +304,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {selectedAvatar ? (
               <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{selectedAvatar.emoji}</span>
             ) : (
-              <Avatar person={{...profile, photo: (session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile.photo}} size={24} />
+              <Avatar person={{...profile, photo: liveProfilePhoto ?? profile.photo}} size={24} />
             )}
             <span>Mi Perfil</span>
           </Link>
