@@ -943,9 +943,11 @@ textarea {
 }
 .menu-panel {
   position: absolute;
+  left: auto;
   right: 0;
   top: 32px;
-  width: 140px;
+  min-width: 175px;
+  width: max-content;
   max-width: calc(100vw - 2rem);
   background: var(--card);
   border: 1px solid var(--border);
@@ -3370,7 +3372,7 @@ h4,
   .wall-emoji-picker { position: static; width: 100%; max-height: 220px; overflow-y: auto; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); box-shadow: var(--shadow-soft); }
   .founder-badge { white-space: nowrap; font-size: 10px; }
   .wall-emoji-picker button { border: 0; background: transparent; font-size: 19px; width: 34px; height: 34px; }
-  .story-photo.w-full { width: 100%; max-height: 520px; height: auto; object-fit: contain; border-radius: 12px; background: oklch(0.96 0.008 75 / 0.05); }
+  .story-photo.w-full { width: 100%; max-height: 480px; height: auto; object-fit: contain; border-radius: 12px; background: oklch(0.96 0.008 75 / 0.05); }
   .profile-gallery-section { border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
   .profile-gallery-section h3 { font-size: 14px; }
   .profile-gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
