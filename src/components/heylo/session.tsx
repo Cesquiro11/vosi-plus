@@ -4,7 +4,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AuthDialog } from './auth-dialog';
-type SessionContext = { session:Session|null; profile:{id:string;name:string;city:string;bio:string;intention:string;photo:string|null;age:number|null;verified:boolean}|null; ready:boolean; active:boolean; suspended:boolean; openAuth:()=>void; requireMember:(action:()=>void)=>void; signOut:()=>Promise<void> };
+type SessionContext = { session:Session|null; profile:{id:string;name:string;city:string;bio:string;intention:string;photo:string|null;avatar:string|null;age:number|null;verified:boolean}|null; ready:boolean; active:boolean; suspended:boolean; openAuth:()=>void; requireMember:(action:()=>void)=>void; signOut:()=>Promise<void> };
 const Context = createContext<SessionContext|null>(null);
 
 async function ensureBasicProfile(user:Session['user']){
@@ -39,6 +39,11 @@ async function ensureBasicProfile(user:Session['user']){
 export function SessionProvider({children}:{children:ReactNode}) {
  const [session,setSession]=useState<Session|null>(null);const [ready,setReady]=useState(false);const [auth,setAuth]=useState(false);
  const qc=useQueryClient();const router=useRouter();const uid=session?.user.id;
+ useEffect(()=>{
+  const refreshProfile=()=>{void qc.invalidateQueries({queryKey:['account',uid]});};
+  window.addEventListener('vosi-profile-updated',refreshProfile);
+  return()=>window.removeEventListener('vosi-profile-updated',refreshProfile);
+ },[qc,uid]);
  useEffect(()=>{
   supabase.auth.getSession().then(async ({data})=>{
    setSession(data.session);
@@ -75,6 +80,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
    bio:profile.data?.bio ?? '',
    intention:profile.data?.intention ?? 'Amistad',
    photo:(typeof metadata.photo_url==='string'?metadata.photo_url:null) ?? profile.data?.photo ?? null,
+   avatar:typeof metadata.avatar==='string'?metadata.avatar:(profile.data as {avatar_url?:string|null}|null)?.avatar_url??null,
    age:profile.data?.age ?? null,
    verified:profile.data?.verified ?? false,
   };

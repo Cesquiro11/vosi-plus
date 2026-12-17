@@ -3,27 +3,27 @@ import { supabase } from "@/integrations/supabase/client";
 import { Music2, Play, Pause, Volume2, ChevronDown } from "lucide-react";
 const stations = [
   {
-    name: "Éxitos Latinos & Pop en Español",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_ARGENTINA.mp3",
-    note: "Los 40 Argentina · Pop latino",
+    name: "Pop Latino & Éxitos en Español (Cadena Dial)",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3",
+    note: "Cadena Dial · Pop latino",
   },
   {
-    name: "Rock Nacional & Clásicos en Español",
+    name: "Rock Nacional & Clásicos (Aspen 102.3)",
     url: "https://playerservices.streamtheworld.com/api/livestream-redirect/ASPEN.mp3",
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Románticos & Melódicos en Español",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENA3.mp3",
-    note: "Cadena 3 · Románticos",
+    name: "Románticos & Melódicos (Radio Disney Latino)",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/DISNEY_ARG.mp3",
+    note: "Radio Disney Latino · Románticos",
   },
   {
-    name: "Cumbia, Fiesta & Buena Onda",
-    url: "https://stream.zeno.fm/0r0xa792kwzuv",
-    note: "Zeno FM · Cumbia y fiesta",
+    name: "Cumbia, Cuarteto & Fiesta (Radio Popular)",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIOPOPULAR.mp3",
+    note: "Radio Popular · Cumbia y cuarteto",
   },
   {
-    name: "Chill & Café Acústico",
+    name: "Instrumental & Café Relajado",
     url: "https://ice5.somafm.com/groovesalad-128-mp3",
     note: "SomaFM · Chill y acústico",
   },
@@ -56,7 +56,7 @@ export function Radio() {
       return;
     }
     if (!station.url) {
-      setError("Esta estación todavía necesita una emisora. Las otras tres están disponibles.");
+      setError("Esta estación no tiene un enlace disponible. Probá otra emisora.");
       return;
     }
     try {

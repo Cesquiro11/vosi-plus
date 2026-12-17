@@ -18,8 +18,9 @@ import {
 import { communityOptions, imageUrl } from "@/lib/heylo-data";
 import { useSession } from "./session";
 import { Radio } from "./radio";
-import { Avatar, GuidelinesDialog } from "./common";
-import { chatAvatars, getChatIdentity, isFounder } from "@/lib/chat-identity";
+import { EffectiveIdentityAvatar, GuidelinesDialog, inspirationalQuotes } from "./common";
+import { getChatIdentity, isFounder } from "@/lib/chat-identity";
+import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
 const nav = [
   { to: "/" as const, label: "Muro", subtitle: "Historias que nos conectan", icon: House },
   {
@@ -49,8 +50,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const [pautas, setPautas] = useState(false);
   const venue = data.venues[0];
   const chatIdentity = getChatIdentity(session?.user.id);
-  const selectedAvatar = chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar);
   const [liveProfilePhoto,setLiveProfilePhoto]=useState<string|null>(profile?.photo ?? null);
+  const [quoteIndex,setQuoteIndex]=useState(0);
+  const [,setIdentityRevision]=useState(0);
+  const quote=inspirationalQuotes[quoteIndex]!;
+  useEffect(()=>{
+    setQuoteIndex(Math.floor(Math.random()*inspirationalQuotes.length));
+  },[]);
   useEffect(()=>{
     setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
   },[session?.user.id,session?.user.user_metadata,profile?.photo]);
@@ -60,8 +66,18 @@ export function Shell({ children }: { children: ReactNode }) {
       if(detail.userId===session?.user.id)setLiveProfilePhoto(detail.photo);
     };
     window.addEventListener("vosi-profile-photo-updated",update);
-    return()=>window.removeEventListener("vosi-profile-photo-updated",update);
+    const refreshIdentity=()=>setIdentityRevision((value)=>value+1);
+    window.addEventListener("vosi-profile-updated",refreshIdentity);
+    return()=>{
+      window.removeEventListener("vosi-profile-photo-updated",update);
+      window.removeEventListener("vosi-profile-updated",refreshIdentity);
+    };
   },[session?.user.id]);
+  const effectiveIdentity=profile?getEffectiveUserIdentity({
+    ...profile,
+    avatar:chatIdentity.avatar || profile.avatar,
+    photo_url:liveProfilePhoto ?? profile.photo,
+  }):null;
   return (
     <>
       <header className="topbar">
@@ -78,12 +94,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <Radio />
           <div className="topbar-account">
             {active && profile ? (
-              <Link className="topbar-profile-link" to="/encuentros" search={{ section: "perfil" }}>
-                {selectedAvatar ? (
-                  <span className="topbar-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-label={`Perfil de ${profile.name}`}>{selectedAvatar.emoji}</span>
-                ) : (
-                  <Avatar person={{...profile, photo: liveProfilePhoto ?? profile.photo}} size={36} />
-                )}
+              <Link className="topbar-profile-link flex items-center gap-2.5 shrink-0" to="/encuentros" search={{ section: "perfil" }}>
+                <EffectiveIdentityAvatar identity={effectiveIdentity} name={profile.name} size={32} className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden" />
                 <span className="topbar-profile-name">
                   {chatIdentity.nickname || profile.name}
                   {isFounder(session?.user.id) && <small>🏅 Miembro Fundador</small>}
@@ -190,14 +202,9 @@ export function Shell({ children }: { children: ReactNode }) {
               <Sparkles size={14} /> UN RESPIRO PARA TU DÍA
             </span>
             <span className="quote-mark">“</span>
-            <blockquote>
-              A veces, todo lo que
-              <br />
-              necesitamos es alguien
-              <br />
-              que nos escuche.
-            </blockquote>
+            <blockquote>{quote.text}</blockquote>
             <div className="quote-line" />
+            <small className="quote-author">{quote.author}</small>
             <p>
               Y acá, siempre hay alguien. <Heart size={12} />
             </p>
@@ -301,11 +308,7 @@ export function Shell({ children }: { children: ReactNode }) {
             search={{ section: "perfil" }}
             className={pathname === "/encuentros" && routeSearch.section === "perfil" ? "selected" : ""}
           >
-            {selectedAvatar ? (
-              <span className="bottom-profile-avatar flex items-center justify-center text-2xl leading-none select-none" aria-hidden="true">{selectedAvatar.emoji}</span>
-            ) : (
-              <Avatar person={{...profile, photo: liveProfilePhoto ?? profile.photo}} size={24} />
-            )}
+            <EffectiveIdentityAvatar identity={effectiveIdentity} name={profile.name} size={24} />
             <span>Mi Perfil</span>
           </Link>
         ) : (
