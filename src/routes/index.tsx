@@ -138,7 +138,7 @@ function Feed() {
   return (
     <>
       {active && profile && (
-        <div className="mobile-welcome-card flex flex-wrap items-center justify-between gap-4 w-full px-4">
+        <div className="mobile-welcome-card md:hidden flex flex-wrap items-center justify-between gap-4 w-full px-4">
           <EffectiveIdentityAvatar identity={effectiveIdentity} name={profile.name} size={36} />
           <strong>¡Hola, {chatIdentity.nickname || profile.name}! {isFounder(session?.user.id) ? "🏅 Miembro Fundador" : ""}</strong>
           <button type="button" onClick={signOut}>Cerrar sesión</button>
@@ -510,7 +510,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
           width={700}
           height={320}
           bucket="avatars"
-          className="story-photo w-full max-h-[520px] object-contain rounded-xl bg-black/5"
+          className="story-photo w-full max-h-[480px] object-contain rounded-xl bg-black/5"
         />
       )}
       <footer className="story-footer">

@@ -325,12 +325,7 @@ function Chats() {
             [roomId]: (prev[roomId] ?? []).filter((message) => message.id !== id),
           }));
         } else {
-          const { error } = await supabase
-            .from("room_messages")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", uid);
-          if (error) throw error;
+          const existsInSupabase = roomsMessages.data?.some((message) => message.id === id) ?? false;
           const key = `vosi-room-backup-${roomId}`;
           try {
             const backup = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ id: string }>;
@@ -342,21 +337,47 @@ function Chats() {
             ...prev,
             [roomId ?? ""]: (prev[roomId ?? ""] ?? []).filter((message) => message.id !== id),
           }));
+          const queryKey = ["room-messages", roomId, uid];
+          qc.setQueryData<Array<{ id: string }>>(queryKey, (messages) =>
+            messages?.filter((message) => message.id !== id),
+          );
+          const { data: deleted, error } = await supabase
+            .from("room_messages")
+            .delete()
+            .eq("id", id)
+            .eq("user_id", uid)
+            .select("id");
+          if (error) throw error;
+          if (existsInSupabase && !deleted?.length) {
+            throw new Error("Supabase no confirmó la eliminación del mensaje.");
+          }
         }
       } else {
-        const { error } = await supabase
+        const existsInSupabase = direct.data?.some((message) => message.id === id) ?? false;
+        const queryKey = ["direct-messages", uid];
+        qc.setQueryData<Array<{ id: string }>>(queryKey, (messages) =>
+          messages?.filter((message) => message.id !== id),
+        );
+        const { data: deleted, error } = await supabase
           .from("direct_messages")
           .delete()
           .eq("id", id)
-          .eq("sender_id", uid);
+          .eq("sender_id", uid)
+          .select("id");
         if (error) throw error;
+        if (existsInSupabase && !deleted?.length) {
+          throw new Error("Supabase no confirmó la eliminación del mensaje.");
+        }
       }
     },
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: variables.kind === "room" ? ["room-messages"] : ["direct-messages"] });
       toast.success("Mensaje eliminado.");
     },
-    onError: () => toast.error("No se pudo eliminar el mensaje."),
+    onError: (_error, variables) => {
+      qc.invalidateQueries({ queryKey: variables.kind === "room" ? ["room-messages"] : ["direct-messages"] });
+      toast.error("No se pudo eliminar el mensaje en Supabase.");
+    },
   });
   const isConversation = active && ((roomsTab && allowed) || (!roomsTab && !!selectedPeer));
   const peers = [

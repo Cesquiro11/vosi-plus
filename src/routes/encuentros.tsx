@@ -672,7 +672,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          className="secondary-button invite-button w-full h-auto whitespace-normal break-words py-3 px-4 text-xs sm:text-sm text-center leading-snug"
+          className="secondary-button invite-button w-full h-auto whitespace-normal break-words py-3 px-4 text-xs sm:text-sm leading-snug text-center flex items-center justify-center"
           onClick={async () => {
             try {
               await shareVosi();
@@ -682,7 +682,10 @@ function ProfileEditor() {
             }
           }}
         >
-          <Share2 size={15} /> Invitá a tus amigos · Hacé crecer nuestra comunidad
+          <Share2 size={15} />
+          <span className="w-full h-auto whitespace-normal break-words py-3 px-4 text-xs sm:text-sm leading-snug text-center flex items-center justify-center">
+            Invitá a tus amigos · Hacé crecer nuestra comunidad
+          </span>
         </button>
       </form>
     </section>
