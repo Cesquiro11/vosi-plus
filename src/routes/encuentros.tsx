@@ -653,6 +653,7 @@ function ProfileEditor() {
               ref={verificationInput}
               type="file"
               accept="image/*"
+              capture="user"
               className="file-input"
               onChange={(e) => {
                 const f=e.target.files?.[0];

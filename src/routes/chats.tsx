@@ -19,9 +19,9 @@ import { toast } from "sonner";
 import { communityOptions, pageHead } from "@/lib/heylo-data";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
-import { Avatar, EffectiveIdentityAvatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
+import { Avatar, EffectiveIdentityAvatar, InspirationalQuoteCard, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
 import { getChatIdentity, isFounder } from "@/lib/chat-identity";
-import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
+import { deleteRoomMessage, getEffectiveUserIdentity, orderMessagesChronologically } from "@/lib/heylo.functions";
 
 const fixedRooms = [
   { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕" },
@@ -89,7 +89,7 @@ function Chats() {
     }
   });
   const [customMessages, setCustomMessages] = useState<
-    Record<string, Array<{ id: string; body: string; user_id: string }>>
+    Record<string, Array<{ id: string; body: string; user_id: string; created_at?: string }>>
   >({});
   const photoInput = useRef<HTMLInputElement>(null);
   const messageEnd = useRef<HTMLDivElement>(null);
@@ -239,7 +239,7 @@ function Chats() {
             ...prev,
             [roomId]: [
               ...(prev[roomId] ?? []),
-              { id: crypto.randomUUID(), body: draft.trim(), user_id: uid! },
+              { id: crypto.randomUUID(), body: draft.trim(), user_id: uid!, created_at: new Date().toISOString() },
             ],
           }));
           return;
@@ -247,7 +247,7 @@ function Chats() {
         const realRoomId = fixedRoomMessageIds[roomId!] ?? roomId!;
         const messageId = crypto.randomUUID();
         const body = draft.trim();
-        const optimisticMessage = { id: messageId, body, user_id: uid! };
+        const optimisticMessage = { id: messageId, body, user_id: uid!, created_at: new Date().toISOString() };
         setCustomMessages((prev) => ({
           ...prev,
           [realRoomId]: [...(prev[realRoomId] ?? []), optimisticMessage],
@@ -325,7 +325,6 @@ function Chats() {
             [roomId]: (prev[roomId] ?? []).filter((message) => message.id !== id),
           }));
         } else {
-          const existsInSupabase = roomsMessages.data?.some((message) => message.id === id) ?? false;
           const key = `vosi-room-backup-${roomId}`;
           try {
             const backup = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ id: string }>;
@@ -341,33 +340,19 @@ function Chats() {
           qc.setQueryData<Array<{ id: string }>>(queryKey, (messages) =>
             messages?.filter((message) => message.id !== id),
           );
-          const { data: deleted, error } = await supabase
-            .from("room_messages")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", uid)
-            .select("id");
-          if (error) throw error;
-          if (existsInSupabase && !deleted?.length) {
-            throw new Error("Supabase no confirmó la eliminación del mensaje.");
-          }
+          await deleteRoomMessage(id, uid);
         }
       } else {
-        const existsInSupabase = direct.data?.some((message) => message.id === id) ?? false;
         const queryKey = ["direct-messages", uid];
         qc.setQueryData<Array<{ id: string }>>(queryKey, (messages) =>
           messages?.filter((message) => message.id !== id),
         );
-        const { data: deleted, error } = await supabase
+        const { error } = await supabase
           .from("direct_messages")
           .delete()
           .eq("id", id)
-          .eq("sender_id", uid)
-          .select("id");
+          .eq("sender_id", uid);
         if (error) throw error;
-        if (existsInSupabase && !deleted?.length) {
-          throw new Error("Supabase no confirmó la eliminación del mensaje.");
-        }
       }
     },
     onSuccess: (_data, variables) => {
@@ -386,9 +371,9 @@ function Chats() {
   const roomBackup = roomId && typeof window !== "undefined"
     ? (() => { try { return JSON.parse(localStorage.getItem(`vosi-room-backup-${roomId}`) ?? "[]"); } catch { return []; } })()
     : [];
-  const roomMessages = roomId?.startsWith("custom-")
+  const roomMessages = orderMessagesChronologically(roomId?.startsWith("custom-")
     ? (customMessages[roomId] ?? [])
-    : [...(roomsMessages.data ?? []), ...((customMessages[roomId ?? ""] ?? [])), ...roomBackup].filter((m, index, rows) => rows.findIndex((item) => item.id === m.id) === index);
+    : [...(roomsMessages.data ?? []), ...((customMessages[roomId ?? ""] ?? [])), ...roomBackup].filter((m, index, rows) => rows.findIndex((item) => item.id === m.id) === index));
   const createRoom = () => {
     if (!active) {
       openAuth();
@@ -428,8 +413,9 @@ function Chats() {
   };
   return (
     <>
+      <InspirationalQuoteCard className="md:hidden" />
       {roomsTab ? (
-        <section className="chats-photo-banner h-auto min-h-[165px] py-5">
+        <section className="chats-photo-banner hidden md:block h-auto min-h-[165px] py-5">
           <img
             src="https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1200&q=80"
             alt="Ronda de amigos compartiendo café"
@@ -516,6 +502,7 @@ function Chats() {
                       name="mensaje"
                       messageId={m.id}
                       deleteLabel="🗑️ Eliminar mensaje"
+                      mobileCentered
                       onDelete={mine ? () => deleteMessage.mutate({ id: m.id, kind: "room" }) : undefined}
                     />
                   </div>
@@ -544,7 +531,7 @@ function Chats() {
                       />
                     )}
                   </div>
-                  <SafetyMenu targetId={m.sender_id} name="mensaje" messageId={m.id} deleteLabel="🗑️ Eliminar mensaje" onDelete={mine ? () => deleteMessage.mutate({ id: m.id, kind: "direct" }) : undefined} />
+                  <SafetyMenu targetId={m.sender_id} name="mensaje" messageId={m.id} deleteLabel="🗑️ Eliminar mensaje" mobileCentered onDelete={mine ? () => deleteMessage.mutate({ id: m.id, kind: "direct" }) : undefined} />
                 </div>
                 );
               })}
