@@ -7,10 +7,8 @@ import {
   MessagesSquare,
   MapPin,
   ArrowUpRight,
-  Heart,
   ShieldCheck,
   ChevronRight,
-  Sparkles,
   LogOut,
   UserRound,
   Store,
@@ -18,7 +16,7 @@ import {
 import { communityOptions, imageUrl } from "@/lib/heylo-data";
 import { useSession } from "./session";
 import { Radio } from "./radio";
-import { EffectiveIdentityAvatar, GuidelinesDialog, useInspirationalQuote } from "./common";
+import { EffectiveIdentityAvatar, GuidelinesDialog, InspirationalQuoteCard } from "./common";
 import { getChatIdentity, isFounder } from "@/lib/chat-identity";
 import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
 const nav = [
@@ -52,7 +50,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const chatIdentity = getChatIdentity(session?.user.id);
   const [liveProfilePhoto,setLiveProfilePhoto]=useState<string|null>(profile?.photo ?? null);
   const [,setIdentityRevision]=useState(0);
-  const quote=useInspirationalQuote();
   useEffect(()=>{
     setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
   },[session?.user.id,session?.user.user_metadata,profile?.photo]);
@@ -193,18 +190,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <aside className="right-sidebar">
-          <div className="daily-card">
-            <span className="eyebrow">
-              <Sparkles size={14} /> UN RESPIRO PARA TU DÍA
-            </span>
-            <span className="quote-mark">“</span>
-            <blockquote>{quote.text}</blockquote>
-            <div className="quote-line" />
-            <small className="quote-author">{quote.author}</small>
-            <p>
-              Y acá, siempre hay alguien. <Heart size={12} />
-            </p>
-          </div>
+          <InspirationalQuoteCard />
           <section className="side-section">
             <div className="side-heading">
               <h3>Una charla te espera</h3>

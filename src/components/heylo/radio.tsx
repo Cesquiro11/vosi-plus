@@ -13,14 +13,14 @@ const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Éxitos & Pop en Español (Los 40)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40.mp3",
-    note: "Los 40 · Pop en español",
+    name: "Pop Latino & Éxitos en Español (Cadena Dial)",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3",
+    note: "Cadena Dial · Pop latino",
   },
   {
-    name: "Cumbia, Cuarteto & Fiesta (Tropicalísima FM)",
-    url: "https://stream.zeno.fm/f3wvbbqmdg8uv",
-    note: "Tropicalísima FM · Cumbia y cuarteto",
+    name: "Cumbia, Cuarteto & Fiesta (FM Córdoba)",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/FMCORDOBA.mp3",
+    note: "FM Córdoba · Cumbia y cuarteto",
   },
   {
     name: "Instrumental & Café Relajado",
