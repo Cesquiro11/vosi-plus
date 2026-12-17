@@ -18,7 +18,7 @@ import {
 import { communityOptions, imageUrl } from "@/lib/heylo-data";
 import { useSession } from "./session";
 import { Radio } from "./radio";
-import { EffectiveIdentityAvatar, GuidelinesDialog, inspirationalQuotes } from "./common";
+import { EffectiveIdentityAvatar, GuidelinesDialog, useInspirationalQuote } from "./common";
 import { getChatIdentity, isFounder } from "@/lib/chat-identity";
 import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
 const nav = [
@@ -51,12 +51,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const venue = data.venues[0];
   const chatIdentity = getChatIdentity(session?.user.id);
   const [liveProfilePhoto,setLiveProfilePhoto]=useState<string|null>(profile?.photo ?? null);
-  const [quoteIndex,setQuoteIndex]=useState(0);
   const [,setIdentityRevision]=useState(0);
-  const quote=inspirationalQuotes[quoteIndex]!;
-  useEffect(()=>{
-    setQuoteIndex(Math.floor(Math.random()*inspirationalQuotes.length));
-  },[]);
+  const quote=useInspirationalQuote();
   useEffect(()=>{
     setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
   },[session?.user.id,session?.user.user_metadata,profile?.photo]);

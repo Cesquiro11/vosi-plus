@@ -13,14 +13,14 @@ const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Románticos & Melódicos (Radio Disney Latino)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/DISNEY_ARG.mp3",
-    note: "Radio Disney Latino · Románticos",
+    name: "Éxitos & Pop en Español (Los 40)",
+    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40.mp3",
+    note: "Los 40 · Pop en español",
   },
   {
-    name: "Cumbia, Cuarteto & Fiesta (Radio Popular)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIOPOPULAR.mp3",
-    note: "Radio Popular · Cumbia y cuarteto",
+    name: "Cumbia, Cuarteto & Fiesta (Tropicalísima FM)",
+    url: "https://stream.zeno.fm/f3wvbbqmdg8uv",
+    note: "Tropicalísima FM · Cumbia y cuarteto",
   },
   {
     name: "Instrumental & Café Relajado",
