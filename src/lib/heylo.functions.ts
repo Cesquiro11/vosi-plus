@@ -2,6 +2,41 @@ import { createServerFn } from '@tanstack/react-start';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
+export type EffectiveUserIdentity =
+  | { type: 'avatar'; value: string }
+  | { type: 'photo'; value: string }
+  | null;
+
+type IdentityProfile = {
+  avatar?: string | null;
+  avatar_url?: string | null;
+  photo?: string | null;
+  photo_url?: string | null;
+};
+
+export function getEffectiveUserIdentity(profile: IdentityProfile): EffectiveUserIdentity {
+  const selectedAvatar =
+    typeof profile.avatar === 'string' ? profile.avatar : profile.avatar_url ?? '';
+
+  if (selectedAvatar) {
+    if (selectedAvatar.startsWith('data:image/svg+xml')) {
+      try {
+        const encodedSvg = selectedAvatar.slice(selectedAvatar.indexOf(',') + 1);
+        const svg = decodeURIComponent(encodedSvg);
+        const emoji = svg.match(/<text\b[^>]*>([\s\S]*?)<\/text>/)?.[1];
+        if (emoji) return { type: 'avatar', value: emoji };
+      } catch {
+        return { type: 'avatar', value: selectedAvatar };
+      }
+    } else {
+      return { type: 'avatar', value: selectedAvatar };
+    }
+  }
+
+  const photo = profile.photo_url || profile.photo;
+  return photo ? { type: 'photo', value: photo } : null;
+}
+
 export function getVosiRegistrationFields(birthDate:string,avatar:string){
   const birth = new Date(`${birthDate}T12:00:00`);
   const today = new Date();
@@ -76,3 +111,21 @@ export const getCommunity = createServerFn({ method: 'GET' }).handler(async () =
     return emptyCommunity();
   }
 });
+export function getEffectiveUserIdentity(profile: {
+  full_name?: string | null;
+  nick?: string | null;
+  photo_url?: string | null;
+  avatar_url?: string | null;
+} | null | undefined) {
+  const name = profile?.nick?.trim() || profile?.full_name?.trim() || 'Miembro Vosi+';
+  const isEmoji = Boolean(
+    profile?.avatar_url &&
+      !profile.avatar_url.startsWith('http') &&
+      !profile.avatar_url.startsWith('data:')
+  );
+  return {
+    name,
+    avatar: isEmoji ? profile!.avatar_url! : null,
+    photoUrl: !isEmoji ? (profile?.photo_url || profile?.avatar_url || null) : null,
+  };
+}
