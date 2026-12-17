@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
+import { supabase } from '@/integrations/supabase/client';
 
 export type EffectiveUserIdentity =
   | { type: 'avatar'; value: string }
@@ -35,6 +36,31 @@ export function getEffectiveUserIdentity(profile: IdentityProfile): EffectiveUse
 
   const photo = profile.photo_url || profile.photo;
   return photo ? { type: 'photo', value: photo } : null;
+}
+
+export function orderMessagesChronologically<T extends { created_at?: string | null }>(messages: T[]): T[] {
+  return messages
+    .map((message, index) => ({ message, index, timestamp: Date.parse(message.created_at ?? '') }))
+    .sort((left, right) => {
+      const leftHasTimestamp = Number.isFinite(left.timestamp);
+      const rightHasTimestamp = Number.isFinite(right.timestamp);
+      if (leftHasTimestamp && rightHasTimestamp) {
+        return left.timestamp - right.timestamp || left.index - right.index;
+      }
+      if (leftHasTimestamp) return 1;
+      if (rightHasTimestamp) return -1;
+      return left.index - right.index;
+    })
+    .map(({ message }) => message);
+}
+
+export async function deleteRoomMessage(messageId: string, userId: string) {
+  const { error } = await supabase
+    .from('room_messages')
+    .delete()
+    .eq('id', messageId)
+    .eq('user_id', userId);
+  if (error) throw error;
 }
 
 export function getVosiRegistrationFields(birthDate:string,avatar:string){
