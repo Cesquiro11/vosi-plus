@@ -111,21 +111,4 @@ export const getCommunity = createServerFn({ method: 'GET' }).handler(async () =
     return emptyCommunity();
   }
 });
-export function getEffectiveUserIdentity(profile: {
-  full_name?: string | null;
-  nick?: string | null;
-  photo_url?: string | null;
-  avatar_url?: string | null;
-} | null | undefined) {
-  const name = profile?.nick?.trim() || profile?.full_name?.trim() || 'Miembro Vosi+';
-  const isEmoji = Boolean(
-    profile?.avatar_url &&
-      !profile.avatar_url.startsWith('http') &&
-      !profile.avatar_url.startsWith('data:')
-  );
-  return {
-    name,
-    avatar: isEmoji ? profile!.avatar_url! : null,
-    photoUrl: !isEmoji ? (profile?.photo_url || profile?.avatar_url || null) : null,
-  };
-}
+
