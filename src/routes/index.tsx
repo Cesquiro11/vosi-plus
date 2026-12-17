@@ -20,8 +20,9 @@ import { communityOptions, imageUrl, pageHead, type Community } from "@/lib/heyl
 import { sponsoredAfter } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
-import { Avatar, Verified, SafetyMenu, PageError, SignedPhoto } from "@/components/heylo/common";
+import { Avatar, EffectiveIdentityAvatar, Verified, SafetyMenu, PageError, SignedPhoto } from "@/components/heylo/common";
 import { getChatIdentity, isFounder, shareVosi } from "@/lib/chat-identity";
+import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
 const friendsPhoto =
   "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=88";
 
@@ -46,6 +47,11 @@ function Feed() {
   const [liveProfilePhoto,setLiveProfilePhoto]=useState<string|null>(
     (session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null
   );
+  const effectiveIdentity = profile ? getEffectiveUserIdentity({
+    ...profile,
+    avatar: chatIdentity.avatar || profile.avatar,
+    photo_url: liveProfilePhoto ?? profile.photo,
+  }) : null;
   useEffect(()=>{
     setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
   },[session?.user.id,session?.user.user_metadata,profile?.photo]);
@@ -57,6 +63,13 @@ function Feed() {
     window.addEventListener("vosi-profile-photo-updated",update);
     return()=>window.removeEventListener("vosi-profile-photo-updated",update);
   },[session?.user.id]);
+  useEffect(()=>{
+    const refresh=()=>{
+      setLiveProfilePhoto((session?.user.user_metadata as {photo_url?:string})?.photo_url ?? profile?.photo ?? null);
+    };
+    window.addEventListener("vosi-profile-updated",refresh);
+    return()=>window.removeEventListener("vosi-profile-updated",refresh);
+  },[session?.user.id,session?.user.user_metadata,profile?.photo]);
   const [draft, setDraft] = useState("");
   const [draftTag, setDraftTag] = useState("Charla");
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -126,7 +139,7 @@ function Feed() {
     <>
       {active && profile && (
         <div className="mobile-welcome-card flex flex-wrap items-center justify-between gap-4 w-full px-4">
-          <Avatar person={{...profile, photo: liveProfilePhoto ?? profile.photo}} size={36} />
+          <EffectiveIdentityAvatar identity={effectiveIdentity} name={profile.name} size={36} />
           <strong>¡Hola, {chatIdentity.nickname || profile.name}! {isFounder(session?.user.id) ? "🏅 Miembro Fundador" : ""}</strong>
           <button type="button" onClick={signOut}>Cerrar sesión</button>
         </div>
@@ -194,7 +207,7 @@ function Feed() {
       </div>
       <section className="composer card">
         <div className="composer-top">
-          <Avatar person={profile ? {...profile, photo:liveProfilePhoto ?? profile.photo} : { name: "Vos", photo: null }} size={42} />
+          <EffectiveIdentityAvatar identity={effectiveIdentity} name={profile?.name ?? "Vos"} size={42} />
           <textarea
             aria-label="Compartí tu historia"
             placeholder="¿Qué te gustaría compartir hoy?"
@@ -208,10 +221,11 @@ function Feed() {
           />
         </div>
         <div className="composer-bottom relative">
-          <span className="composer-hint">
-            <Heart size={15} /> Tu historia puede hacerle bien a alguien.
-          </span>
-          <div className="composer-actions">
+          <div className="composer-controls">
+            <span className="composer-hint">
+              <Heart size={15} /> Tu historia puede hacerle bien a alguien.
+            </span>
+            <div className="composer-actions">
             <button
               className="icon-button"
               aria-label="Agregar una foto real a la historia"
@@ -239,13 +253,6 @@ function Feed() {
             >
               <Smile size={19} />
             </button>
-            {emojiOpen && (
-              <div className="wall-emoji-picker mt-2 p-3 rounded-xl border bg-background shadow-md grid grid-cols-6 sm:grid-cols-8 gap-2 w-full" role="menu" aria-label="Elegir emoji">
-                {["😀","😂","🥰","😍","😎","🤔","😅","😢","🙌","👏","🙏","🤝","❤️","💛","💚","💙","💜","✨","🔥","💯","🎉","☕","🌞","🫶"].map((emoji)=>(
-                  <button type="button" role="menuitem" key={emoji} onClick={()=>{setDraft((value)=>value+` ${emoji}`);setEmojiOpen(false);}}>{emoji}</button>
-                ))}
-              </div>
-            )}
             {active && (
               <select
                 aria-label="Etiqueta de tu historia"
@@ -264,7 +271,15 @@ function Feed() {
               <Send size={14} />
               Publicar
             </button>
+            </div>
           </div>
+          {emojiOpen && (
+            <div className="wall-emoji-picker mt-2 p-3 rounded-xl border bg-background shadow-sm grid grid-cols-6 sm:grid-cols-8 gap-2 w-full" role="menu" aria-label="Elegir emoji">
+              {["😀","😂","🥰","😍","😎","🤔","😅","😢","🙌","👏","🙏","🤝","❤️","💛","💚","💙","💜","✨","🔥","💯","🎉","☕","🌞","🫶"].map((emoji)=>(
+                <button type="button" role="menuitem" key={emoji} onClick={()=>{setDraft((value)=>value+` ${emoji}`);setEmojiOpen(false);}}>{emoji}</button>
+              ))}
+            </div>
+          )}
         </div>
         {storyPreview && (
           <div className="story-photo-preview">
@@ -357,8 +372,9 @@ function Feed() {
   );
 }
 function StoryCard({ story, data }: { story: Community["stories"][number]; data: Community }) {
-  const { session, requireMember } = useSession();
+  const { session, profile, requireMember } = useSession();
   const qc = useQueryClient();
+  const chatIdentity = getChatIdentity(session?.user.id);
   const foundProfile = data.profiles.find((p) => p.id === story.user_id) as
     | (typeof data.profiles[number] & { full_name?: string; nick?: string; avatar_url?: string; photo_url?: string })
     | undefined;
@@ -367,13 +383,20 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
       ...foundProfile,
       name: foundProfile.full_name?.trim() || foundProfile.nick?.trim() || foundProfile.name,
       photo: foundProfile.photo_url || foundProfile.avatar_url || foundProfile.photo,
-    } : null) ?? {
+    } : story.user_id === session?.user.id && profile ? profile : null) ?? {
       id: story.user_id ?? "example",
-      name: "Una nueva amistad",
+      name: "Usuario de Vosi+",
       photo: null,
       city: "",
       verified: false,
     };
+  const authorIdentity = getEffectiveUserIdentity(foundProfile
+    ? {
+        ...foundProfile,
+        avatar: foundProfile.id === session?.user.id ? chatIdentity.avatar || profile?.avatar || foundProfile.avatar_url : foundProfile.avatar_url,
+        photo_url: foundProfile.id === session?.user.id ? profile?.photo ?? foundProfile.photo_url : foundProfile.photo_url,
+      }
+    : author);
   const [expanded, setExpanded] = useState(false);
   const [comment, setComment] = useState("");
   const reactions = useQuery({
@@ -449,7 +472,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
     <article className={`story-card card ${story.tag === "Frase Célebre / Positiva" ? "celebrated-quote-card" : ""}`}>
       {story.tag === "Frase Célebre / Positiva" && <span className="quote-mark" aria-hidden="true">“</span>}
       <header className="story-header">
-        <Avatar person={author} size={45} />
+        <EffectiveIdentityAvatar identity={authorIdentity} name={author.name} size={45} />
         <div className="author-info">
           <strong>
             {author.name}
@@ -487,7 +510,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
           width={700}
           height={320}
           bucket="avatars"
-          className="story-photo w-full max-h-[480px] object-contain rounded-xl bg-black/5"
+          className="story-photo w-full max-h-[520px] object-contain rounded-xl bg-black/5"
         />
       )}
       <footer className="story-footer">

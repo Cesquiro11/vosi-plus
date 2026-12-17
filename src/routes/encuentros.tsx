@@ -8,8 +8,9 @@ import { argentinaLocations, communityOptions, imageUrl, pageHead } from "@/lib/
 import { intentions } from "@/lib/heylo-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
-import { Avatar, PageError, GuidelinesDialog, SignedPhoto, Verified } from "@/components/heylo/common";
+import { Avatar, EffectiveIdentityAvatar, PageError, GuidelinesDialog, SignedPhoto, Verified } from "@/components/heylo/common";
 import { chatAvatars, getChatIdentity, isFounder, saveChatIdentity, shareVosi } from "@/lib/chat-identity";
+import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
 export const Route = createFileRoute("/encuentros")({
   validateSearch: z.object({ section: z.string().optional() }),
   loader: ({ context }) => context.queryClient.ensureQueryData(communityOptions),
@@ -306,13 +307,19 @@ function ProfileEditor() {
   const qc = useQueryClient();
   const p = profile!;
   const chatIdentity = getChatIdentity(p.id);
+  const metadataAvatar = typeof session?.user.user_metadata?.avatar === "string" ? session.user.user_metadata.avatar : "";
   const founder = isFounder(p.id);
   const [chatName, setChatName] = useState(chatIdentity.nickname);
-  const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar || chatAvatars[0]?.url || "");
+  const [chatAvatar, setChatAvatar] = useState(chatIdentity.avatar || metadataAvatar);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const verificationInput = useRef<HTMLInputElement>(null);
   const [verificationPreview, setVerificationPreview] = useState<string | null>(null);
   const [savedPhoto, setSavedPhoto] = useState<string | null>(p.photo);
+  const effectiveIdentity = getEffectiveUserIdentity({
+    ...p,
+    avatar: chatAvatar,
+    photo_url: savedPhoto ?? p.photo,
+  });
   const [gallery, setGallery] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(`vosi-gallery-${p.id}`) ?? "[]").slice(0,5); } catch { return []; }
   });
@@ -328,23 +335,48 @@ function ProfileEditor() {
   });
   const file = useRef<HTMLInputElement>(null);
   const save = useMutation({
-    mutationFn: async (extra?: { photo: string }) => {
+    mutationFn: async (extra?: { photo: string; avatar?: string }) => {
       const photo = extra?.photo ?? savedPhoto;
+      const avatar = extra?.avatar ?? chatAvatar;
       const { error } = await supabase
         .from("profiles")
         .update({ ...form, ...(photo ? { photo } : {}) })
         .eq("id", p.id);
       if (error) throw error;
-      await supabase.auth.updateUser({ data: { province, city: form.city } });
+      const { error: identityError } = await supabase
+        .from("profiles")
+        .update({
+          full_name: form.name,
+          nick: chatName.trim() || form.name,
+          avatar_url: avatar || null,
+        } as never)
+        .eq("id", p.id);
+      if (identityError) {
+        console.warn("[Vosi+] El perfil se guardó, pero el avatar no se pudo sincronizar en la fila pública:", identityError);
+      }
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: {
+          province,
+          city: form.city,
+          name: form.name,
+          nickname: chatName.trim() || form.name,
+          avatar,
+          ...(photo ? { photo_url: photo } : {}),
+        },
+      });
+      if (metadataError) throw metadataError;
       if (photo) {
         localStorage.setItem(`vosi-profile-photo-${p.id}`, photo);
         window.dispatchEvent(new CustomEvent("vosi-profile-photo-updated",{detail:{userId:p.id,photo}}));
       }
     },
-    onSuccess: () => {
-      saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: chatAvatar });
+    onSuccess: (_data, variables) => {
+      const avatar = variables?.avatar ?? chatAvatar;
+      saveChatIdentity(p.id, { nickname: chatName.trim(), avatar });
+      setChatAvatar(avatar);
       qc.invalidateQueries({ queryKey: ["account"] });
       qc.invalidateQueries({ queryKey: ["community"] });
+      window.dispatchEvent(new Event("vosi-profile-updated"));
       toast.success("Perfil actualizado.");
     },
     onError: () => toast.error("No pudimos guardar tu perfil."),
@@ -379,8 +411,10 @@ function ProfileEditor() {
       await supabase.auth.updateUser({ data: { photo_url: path, avatar: "" } });
       localStorage.setItem(`vosi-profile-photo-${p.id}`, path);
       window.dispatchEvent(new CustomEvent("vosi-profile-photo-updated",{detail:{userId:p.id,photo:path}}));
+      setChatAvatar("");
       saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: "" });
-      await save.mutateAsync({ photo: path });
+      window.dispatchEvent(new Event("vosi-profile-updated"));
+      await save.mutateAsync({ photo: path, avatar: "" });
     },
     onError: () => toast.error("Usá una imagen JPG, PNG o WebP de hasta 5 MB."),
   });
@@ -442,18 +476,31 @@ function ProfileEditor() {
     localStorage.setItem(`vosi-gallery-${p.id}`, JSON.stringify(bounded));
     setSavedPhoto(path);
     setPhotoPreview(null);
-    await supabase.from("profiles").update({ photo: path }).eq("id", p.id);
-    await supabase.auth.updateUser({ data: { avatar: "", photo_url: path } });
+    setChatAvatar("");
+    const { error } = await supabase.from("profiles").update({ photo: path }).eq("id", p.id);
+    if (error) {
+      toast.error("No pudimos actualizar la foto principal.");
+      return;
+    }
+    const { error: identityError } = await supabase.from("profiles").update({ avatar_url: null } as never).eq("id", p.id);
+    if (identityError) console.warn("[Vosi+] No se pudo limpiar el avatar en la fila pública:", identityError);
+    const { error: metadataError } = await supabase.auth.updateUser({ data: { avatar: "", photo_url: path } });
+    if (metadataError) {
+      toast.error("No pudimos sincronizar la foto principal.");
+      return;
+    }
     localStorage.setItem(`vosi-profile-photo-${p.id}`, path);
     window.dispatchEvent(new CustomEvent("vosi-profile-photo-updated",{detail:{userId:p.id,photo:path}}));
     saveChatIdentity(p.id, { nickname: chatName.trim(), avatar: "" });
+    window.dispatchEvent(new Event("vosi-profile-updated"));
     qc.invalidateQueries({ queryKey: ["account"] });
+    qc.invalidateQueries({ queryKey: ["community"] });
     toast.success("Foto principal actualizada.");
   };
   return (
-    <section className="profile-editor card overflow-x-hidden w-full max-w-full">
+    <section className="profile-editor card overflow-x-hidden w-full max-w-full box-border">
       <div className="profile-photo-row">
-        {photoPreview ? <img className="profile-photo-preview" src={photoPreview} alt="Vista previa de tu foto" /> : <Avatar person={p} size={88} />}
+        {photoPreview ? <img className="profile-photo-preview" src={photoPreview} alt="Vista previa de tu foto" /> : <EffectiveIdentityAvatar identity={effectiveIdentity} name={p.name} size={88} />}
         <div>
           <h3>
             {p.name}
@@ -501,7 +548,7 @@ function ProfileEditor() {
           />
         </div>
       </div>
-      <section className="profile-gallery-section">
+      <section className="profile-gallery-section w-full max-w-full box-border">
         <h3>Mi Galería de Fotos (hasta 5 fotos)</h3>
         <input
           ref={galleryInput}
@@ -515,7 +562,7 @@ function ProfileEditor() {
         <button type="button" className="secondary-button" onClick={() => galleryInput.current?.click()} disabled={gallery.length >= 5}>
           <Camera size={15}/> Agregar fotos
         </button>
-        <div className="profile-gallery-grid grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="profile-gallery-grid grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
           {gallery.map((path) => (
             <div className="profile-gallery-item" key={path}>
               <SignedPhoto photo={path} name="Foto de mi galería" width={180} height={180} bucket="avatars" className="aspect-square object-cover rounded-xl"/>
@@ -542,14 +589,14 @@ function ProfileEditor() {
           />
         </label>
         <div className="profile-location-fields grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-          <label>
+          <label className="w-full min-w-0">
             Provincia
             <select value={province} onChange={(e) => { setProvince(e.target.value); setForm({ ...form, city: "" }); }}>
               <option value="">Seleccioná una provincia</option>
               {Object.keys(argentinaLocations).map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
-          <label>
+          <label className="w-full min-w-0">
             Ciudad
             <select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} disabled={!province}>
               <option value="">Seleccioná una ciudad</option>
@@ -589,10 +636,10 @@ function ProfileEditor() {
           </label>
           <div>
             <span>Avatar de chat opcional</span>
-            <button type="button" className="secondary-button full" onClick={() => setChatAvatar("")}>📷 Usar mi foto de perfil (sin avatar)</button>
+            <button type="button" className="secondary-button full" onClick={() => { setChatAvatar(""); setPhotoPreview(null); }}>📷 Usar mi foto de perfil (sin avatar)</button>
             <div className="chat-avatar-options grid grid-cols-4 sm:grid-cols-6 gap-2 w-full">
               {chatAvatars.map((avatar) => (
-                <button type="button"                 className={`text-black dark:text-white text-2xl flex items-center justify-center leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => setChatAvatar(avatar.url)} aria-label={`Elegir avatar ${avatar.name}`}>
+                <button type="button"                 className={`text-black dark:text-white text-2xl flex items-center justify-center leading-none select-none opacity-100 ${chatAvatar === avatar.url ? "active" : ""}`} key={avatar.name} onClick={() => { setChatAvatar(avatar.url); setPhotoPreview(null); }} aria-label={`Elegir avatar ${avatar.name}`}>
                   <span aria-hidden="true" style={{fontSize:"24px",lineHeight:"1",color:"#111827",opacity:1,display:"inline-block"}}>{avatar.emoji}</span>
                 </button>
               ))}
@@ -625,7 +672,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          className="secondary-button invite-button w-full whitespace-normal h-auto py-3 px-3 text-xs sm:text-sm text-center"
+          className="secondary-button invite-button w-full h-auto whitespace-normal break-words py-3 px-4 text-xs sm:text-sm text-center leading-snug"
           onClick={async () => {
             try {
               await shareVosi();

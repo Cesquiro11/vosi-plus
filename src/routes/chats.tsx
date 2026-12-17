@@ -19,8 +19,9 @@ import { toast } from "sonner";
 import { communityOptions, pageHead } from "@/lib/heylo-data";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/heylo/session";
-import { Avatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
-import { chatAvatars, getChatIdentity, isFounder } from "@/lib/chat-identity";
+import { Avatar, EffectiveIdentityAvatar, PageError, SafetyMenu, SignedPhoto } from "@/components/heylo/common";
+import { getChatIdentity, isFounder } from "@/lib/chat-identity";
+import { getEffectiveUserIdentity } from "@/lib/heylo.functions";
 
 const fixedRooms = [
   { id: "fixed-cafe", name: "☕ Café y charla libre", description: "Charlas abiertas para conocerse sin apuro.", age_group: null, emoji: "☕" },
@@ -95,6 +96,10 @@ function Chats() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const uid = session?.user.id;
   const chatIdentity = getChatIdentity(uid);
+  const effectiveIdentity = profile ? getEffectiveUserIdentity({
+    ...profile,
+    avatar: chatIdentity.avatar || profile.avatar,
+  }) : null;
   const roomsTab = tab !== "directos";
   const fixedIds = new Set(fixedRooms.map((room) => room.id));
   const allRooms = [
@@ -240,10 +245,18 @@ function Chats() {
           return;
         }
         const realRoomId = fixedRoomMessageIds[roomId!] ?? roomId!;
+        const messageId = crypto.randomUUID();
+        const body = draft.trim();
+        const optimisticMessage = { id: messageId, body, user_id: uid! };
+        setCustomMessages((prev) => ({
+          ...prev,
+          [realRoomId]: [...(prev[realRoomId] ?? []), optimisticMessage],
+        }));
         const existing = await supabase.from("rooms").select("id").eq("id", realRoomId).maybeSingle();
+        let roomError = existing.error;
         if (!existing.data) {
           const fallbackRoom = fixedRooms.find((item) => item.id === roomId) ?? allRooms.find((item) => item.id === roomId);
-          await supabase.from("rooms").upsert({
+          const created = await supabase.from("rooms").upsert({
             id: realRoomId,
             name: fallbackRoom?.name ?? "Sala Vosi+",
             description: fallbackRoom?.description ?? "Sala abierta de la comunidad.",
@@ -251,24 +264,25 @@ function Chats() {
             emoji: fallbackRoom?.emoji ?? "💬",
             demo_members: 0,
           } as never, { onConflict: "id" });
+          roomError = created.error;
         }
-        const { error } = await supabase
-          .from("room_messages")
-          .insert({ room_id: realRoomId, user_id: uid!, body: draft.trim() });
-        setCustomMessages((prev) => ({
-          ...prev,
-          [realRoomId]: [
-            ...(prev[realRoomId] ?? []),
-            { id: crypto.randomUUID(), body: draft.trim(), user_id: uid! },
-          ],
-        }));
-        try {
-          localStorage.setItem(
-            `vosi-room-backup-${realRoomId}`,
-            JSON.stringify([...(JSON.parse(localStorage.getItem(`vosi-room-backup-${realRoomId}`) ?? "[]")), { id: crypto.randomUUID(), body: draft.trim(), user_id: uid! }]),
-          );
-        } catch {}
-        if (error) console.error("[Vosi+] Mensaje fijo no persistió en Supabase; respaldo local activado:", error);
+        const inserted = roomError
+          ? { error: roomError }
+          : await supabase
+              .from("room_messages")
+              .insert({ id: messageId, room_id: realRoomId, user_id: uid!, body });
+        if (inserted.error) {
+          try {
+            const key = `vosi-room-backup-${realRoomId}`;
+            const backup = JSON.parse(localStorage.getItem(key) ?? "[]") as typeof optimisticMessage[];
+            if (!backup.some((message) => message.id === messageId)) {
+              localStorage.setItem(key, JSON.stringify([...backup, optimisticMessage]));
+            }
+          } catch (backupError) {
+            console.error("[Vosi+] No se pudo guardar el respaldo local del mensaje:", backupError);
+          }
+          console.error("[Vosi+] Mensaje fijo no persistió en Supabase; respaldo local activado:", inserted.error);
+        }
       } else {
         if (!selectedPeer) throw new Error("Elegí una persona para conversar.");
         const { error } = await supabase
@@ -300,6 +314,49 @@ function Chats() {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["direct-messages"] }),
     onError: () => toast.error("No pudimos enviar la foto. Usá JPG, PNG o WebP, de hasta 5 MB."),
+  });
+  const deleteMessage = useMutation({
+    mutationFn: async ({ id, kind }: { id: string; kind: "room" | "direct" }) => {
+      if (!uid) throw new Error("Iniciá sesión para eliminar mensajes.");
+      if (kind === "room") {
+        if (roomId?.startsWith("custom-")) {
+          setCustomMessages((prev) => ({
+            ...prev,
+            [roomId]: (prev[roomId] ?? []).filter((message) => message.id !== id),
+          }));
+        } else {
+          const { error } = await supabase
+            .from("room_messages")
+            .delete()
+            .eq("id", id)
+            .eq("user_id", uid);
+          if (error) throw error;
+          const key = `vosi-room-backup-${roomId}`;
+          try {
+            const backup = JSON.parse(localStorage.getItem(key) ?? "[]") as Array<{ id: string }>;
+            localStorage.setItem(key, JSON.stringify(backup.filter((message) => message.id !== id)));
+          } catch (error) {
+            console.error("[Vosi+] No se pudo actualizar el respaldo local del chat:", error);
+          }
+          setCustomMessages((prev) => ({
+            ...prev,
+            [roomId ?? ""]: (prev[roomId ?? ""] ?? []).filter((message) => message.id !== id),
+          }));
+        }
+      } else {
+        const { error } = await supabase
+          .from("direct_messages")
+          .delete()
+          .eq("id", id)
+          .eq("sender_id", uid);
+        if (error) throw error;
+      }
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: variables.kind === "room" ? ["room-messages"] : ["direct-messages"] });
+      toast.success("Mensaje eliminado.");
+    },
+    onError: () => toast.error("No se pudo eliminar el mensaje."),
   });
   const isConversation = active && ((roomsTab && allowed) || (!roomsTab && !!selectedPeer));
   const peers = [
@@ -415,23 +472,19 @@ function Chats() {
                   data.profiles.find((p) => p.id === m.user_id) ??
                   profile;
                 const mine = m.user_id === uid;
+                const messageIdentity = getEffectiveUserIdentity(mine && profile
+                  ? { ...profile, avatar: chatIdentity.avatar || profile.avatar }
+                  : author ?? {});
                 return (
                   <div className={`message-row ${mine ? "mine" : ""}`} key={m.id}>
-                    {!mine && author && <Avatar person={author} size={31} />}
+                    {author && <EffectiveIdentityAvatar identity={messageIdentity} name={author.name} size={31} />}
                     <div className="message-bubble">
                       <strong>
                         {roomsTab && chatIdentity.nickname
-                          ? (mine ? chatIdentity.nickname : chatIdentity.nickname)
+                          ? (mine ? chatIdentity.nickname : author?.name ?? "Una amistad")
                           : mine
                             ? "Vos"
                             : (author?.name.split(" ")[0] ?? "Una amistad")}
-                        {mine && roomsTab && chatIdentity.avatar ? (
-                          <span className="chat-avatar-mini flex items-center justify-center text-xl leading-none select-none" aria-label="Avatar ilustrado de chat">
-                            {chatAvatars.find((avatar) => avatar.url === chatIdentity.avatar)?.emoji ?? ""}
-                          </span>
-                        ) : mine && roomsTab ? (
-                          <Avatar person={profile ?? { name: "Vos", photo: null }} size={24} />
-                        ) : null}
                         {roomsTab && isFounder(mine ? uid : m.user_id ?? undefined) && <small className="founder-inline">🏅 Miembro Fundador</small>}
                         {demoProfileId && <small> · ejemplo</small>}
                       </strong>
@@ -441,13 +494,22 @@ function Chats() {
                       targetId={m.user_id ?? demoProfileId ?? "example"}
                       name="mensaje"
                       messageId={m.id}
+                      deleteLabel="🗑️ Eliminar mensaje"
+                      onDelete={mine ? () => deleteMessage.mutate({ id: m.id, kind: "room" }) : undefined}
                     />
                   </div>
                 );
               })}
             {!roomsTab &&
-              directMessages.map((m) => (
+              directMessages.map((m) => {
+                const mine = m.sender_id === uid;
+                const author = mine ? profile : data.profiles.find((person) => person.id === m.sender_id);
+                const messageIdentity = getEffectiveUserIdentity(mine && profile
+                  ? { ...profile, avatar: chatIdentity.avatar || profile.avatar }
+                  : author ?? {});
+                return (
                 <div className={`message-row ${m.sender_id === uid ? "mine" : ""}`} key={m.id}>
+                  {author && <EffectiveIdentityAvatar identity={messageIdentity} name={author.name} size={31} />}
                   <div className="message-bubble">
                     {m.body && <p>{m.body}</p>}
                     {m.photo_path && (
@@ -461,9 +523,10 @@ function Chats() {
                       />
                     )}
                   </div>
-                  <SafetyMenu targetId={m.sender_id} name="mensaje" messageId={m.id} />
+                  <SafetyMenu targetId={m.sender_id} name="mensaje" messageId={m.id} deleteLabel="🗑️ Eliminar mensaje" onDelete={mine ? () => deleteMessage.mutate({ id: m.id, kind: "direct" }) : undefined} />
                 </div>
-              ))}
+                );
+              })}
             {!roomsTab && directMessages.length === 0 && (
               <div className="empty-state">
                 <span>👋</span>
