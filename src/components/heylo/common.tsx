@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouterState } from '@tanstack/react-router';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MoreHorizontal,Flag,Ban,ShieldCheck,X,Heart,Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
@@ -70,11 +71,138 @@ export function InspirationalQuoteCard({className=''}:{className?:string}){
 }
 export function Verified(){return <ShieldCheck size={15} className="verified-icon" aria-label="Perfil verificado"/>}
 export function GuidelinesDialog({onClose}:{onClose:()=>void}){return <div className="modal-backdrop" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="guidelines-title" className="auth-dialog" onClick={e=>e.stopPropagation()}><button className="icon-button close-dialog" onClick={onClose} aria-label="Cerrar pautas"><X size={20}/></button><div className="dialog-icon"><ShieldCheck size={30}/></div><h2 id="guidelines-title">Un lugar seguro para todos</h2><p>Las buenas conversaciones empiezan con respeto.</p>{guidelines.map((g,i)=><div className="guideline-item" key={g}><span>{i+1}</span><p>{g}</p></div>)}<p>Solo para mayores de 18 años. Tres reportes de personas distintas activan una suspensión preventiva. La insignia de verificación no se obtiene automáticamente.</p><button className="primary-button full" onClick={onClose}>Entendido, nos cuidamos</button></section></div>}
-export function SafetyMenu({targetId,name,messageId,onDelete,deleteLabel='🗑️ Eliminar',mobileCentered=false}:{targetId:string;name:string;messageId?:string;onDelete?:()=>void;deleteLabel?:string;mobileCentered?:boolean}){const [open,setOpen]=useState(false);const [report,setReport]=useState(false);const {session,requireMember}=useSession();const demo=!targetId.includes('-');
- async function block(){if(demo){toast.info('Este es un perfil de ejemplo. No es una cuenta real.');return;}const {error}=await supabase.from('blocks').insert({user_id:session!.user.id,blocked_id:targetId});if(error)toast.error('No se pudo bloquear este perfil.');else {toast.success('Perfil bloqueado. Ya no podrán enviarse mensajes.');setOpen(false)}}
- async function sendReport(reason:string){if(demo){toast.info('Este es un perfil de ejemplo. No se generan reportes reales.');setReport(false);return;}const {error}=await supabase.from('reports').insert({reporter_id:session!.user.id,target_id:targetId,reason,...(messageId?{message_id:messageId}:{})});if(error){toast.error(error.code==='23505'?'Ya reportaste esta cuenta.':'No se pudo enviar el reporte.');return;}const {data}=await supabase.from('reports').select('reporter_id,reason').eq('target_id',targetId);const relevant=(data??[]).filter(row=>row.reason===reason);const distinct=new Set(relevant.map(row=>row.reporter_id)).size;const shouldSuspend=(reason==='Posible menor de edad'&&distinct>=1)||(reason==='Contenido sexual / íntimo'&&distinct>=2);if(shouldSuspend){await supabase.from('suspensions').insert({user_id:targetId}).catch(()=>undefined);try{const saved=JSON.parse(localStorage.getItem('vosi-suspended-ids')??'[]') as string[];localStorage.setItem('vosi-suspended-ids',JSON.stringify([...new Set([...saved,targetId])]))}catch{}toast.error('Cuenta suspendida preventivamente por el reporte.');}else toast.success('Reporte recibido. Gracias por cuidar la comunidad.');setReport(false);setOpen(false)}
- const menuClass=mobileCentered
-  ? "menu-panel mobile-centered-menu fixed left-1/2 -translate-x-1/2 bottom-24 w-[240px] z-50 shadow-xl border bg-background rounded-2xl p-2 sm:absolute sm:left-0 sm:bottom-auto sm:translate-x-0 sm:w-48"
-  : "menu-panel left-auto right-0 sm:left-0 min-w-[175px] max-w-[calc(100vw-2rem)] z-50";
- return <div className="safety-menu"><button className="icon-button" aria-label={`Opciones de ${name}`} onClick={()=>setOpen(!open)}><MoreHorizontal size={20}/></button>{open&&<div className={menuClass}>{onDelete&&<button onClick={()=>{setOpen(false);onDelete();}}>{deleteLabel}</button>}<button onClick={()=>requireMember(()=>block())}><Ban size={15}/>Bloquear</button><button onClick={()=>requireMember(()=>setReport(true))}><Flag size={15}/>Reportar</button><button onClick={()=>setOpen(false)}>Cerrar</button></div>}{report&&<div className="modal-backdrop" onClick={()=>setReport(false)}><section className="auth-dialog" role="dialog" aria-modal="true" aria-label="Reportar cuenta" onClick={e=>e.stopPropagation()}><h2>¿Qué pasó?</h2><p>Elegí el motivo de tu reporte. Tu identidad no se comparte con esta persona.</p>{reportReasons.map(reason=><button className="report-reason" key={reason} onClick={()=>sendReport(reason)}>{reason}</button>)}<button className="text-button" onClick={()=>setReport(false)}>Cancelar</button></section></div>}</div>}
+export function SafetyMenu({
+  targetId,
+  name,
+  messageId,
+  onDelete,
+  deleteLabel = '🗑️ Eliminar',
+  mobileCentered = false,
+}: {
+  targetId: string;
+  name: string;
+  messageId?: string;
+  onDelete?: () => void;
+  deleteLabel?: string;
+  mobileCentered?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [report, setReport] = useState(false);
+  const { session, requireMember } = useSession();
+  const demo = !targetId.includes('-');
+
+  async function block() {
+    if (demo) {
+      toast.info('Este es un perfil de ejemplo. No es una cuenta real.');
+      return;
+    }
+    const { error } = await supabase.from('blocks').insert({ user_id: session!.user.id, blocked_id: targetId });
+    if (error) toast.error('No se pudo bloquear este perfil.');
+    else {
+      toast.success('Perfil bloqueado. Ya no podrán enviarse mensajes.');
+      setOpen(false);
+    }
+  }
+
+  async function sendReport(reason: string) {
+    if (demo) {
+      toast.info('Este es un perfil de ejemplo. No se generan reportes reales.');
+      setReport(false);
+      return;
+    }
+    const { error } = await supabase.from('reports').insert({
+      reporter_id: session!.user.id,
+      target_id: targetId,
+      reason,
+      ...(messageId ? { message_id: messageId } : {}),
+    });
+    if (error) {
+      toast.error(error.code === '23505' ? 'Ya reportaste esta cuenta.' : 'No se pudo enviar el reporte.');
+      return;
+    }
+    const { data } = await supabase.from('reports').select('reporter_id,reason').eq('target_id', targetId);
+    const relevant = (data ?? []).filter((row) => row.reason === reason);
+    const distinct = new Set(relevant.map((row) => row.reporter_id)).size;
+    const shouldSuspend =
+      (reason === 'Posible menor de edad' && distinct >= 1) ||
+      (reason === 'Contenido sexual / íntimo' && distinct >= 2);
+    if (shouldSuspend) {
+      await supabase.from('suspensions').insert({ user_id: targetId }).catch(() => undefined);
+      try {
+        const saved = JSON.parse(localStorage.getItem('vosi-suspended-ids') ?? '[]') as string[];
+        localStorage.setItem('vosi-suspended-ids', JSON.stringify([...new Set([...saved, targetId])]));
+      } catch {}
+      toast.error('Cuenta suspendida preventivamente por el reporte.');
+    } else {
+      toast.success('Reporte recibido. Gracias por cuidar la comunidad.');
+    }
+    setReport(false);
+    setOpen(false);
+  }
+
+  const actions = (
+    <>
+      {onDelete && (
+        <button type="button" onClick={() => { setOpen(false); onDelete(); }}>
+          {deleteLabel}
+        </button>
+      )}
+      <button type="button" onClick={() => { setOpen(false); requireMember(() => void block()); }}>
+        <Ban size={15} />Bloquear
+      </button>
+      <button type="button" onClick={() => { setOpen(false); requireMember(() => setReport(true)); }}>
+        <Flag size={15} />Reportar
+      </button>
+      <button type="button" onClick={() => setOpen(false)}>Cerrar</button>
+    </>
+  );
+  const menuClass =
+    'menu-panel left-auto right-0 sm:left-0 min-w-[175px] max-w-[calc(100vw-2rem)] z-50';
+  const mobileMenu = mobileCentered && open && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          className="chat-action-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/20"
+          role="presentation"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="chat-action-panel w-[240px] max-w-[calc(100vw-2rem)] sm:w-48"
+            role="menu"
+            aria-label={`Acciones de ${name}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {actions}
+          </div>
+        </div>,
+        document.body,
+      )
+    : null;
+
+  return (
+    <div className="safety-menu">
+      <button className="icon-button" aria-label={`Opciones de ${name}`} onClick={() => setOpen(!open)}>
+        <MoreHorizontal size={20} />
+      </button>
+      {mobileCentered ? (
+        mobileMenu
+      ) : (
+        open && <div className={menuClass}>{actions}</div>
+      )}
+      {report && (
+        <div className="modal-backdrop" onClick={() => setReport(false)}>
+          <section className="auth-dialog" role="dialog" aria-modal="true" aria-label="Reportar cuenta" onClick={(event) => event.stopPropagation()}>
+            <h2>¿Qué pasó?</h2>
+            <p>Elegí el motivo de tu reporte. Tu identidad no se comparte con esta persona.</p>
+            {reportReasons.map((reason) => (
+              <button className="report-reason" key={reason} onClick={() => void sendReport(reason)}>
+                {reason}
+              </button>
+            ))}
+            <button className="text-button" onClick={() => setReport(false)}>Cancelar</button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
 export function PageError(){return <div className="empty-state"><h2>No pudimos cargar este espacio</h2><p>Probá recargar la página en unos instantes.</p><button className="primary-button" onClick={()=>window.location.reload()}>Volver a intentar</button></div>}
