@@ -1,34 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Music2, Play, Pause, Volume2, ChevronDown } from "lucide-react";
-const stations = [
-  {
-    name: "Pop Latino & Éxitos en Español (Cadena Dial)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3",
-    note: "Cadena Dial · Pop latino",
-  },
-  {
-    name: "Rock Nacional & Clásicos (Aspen 102.3)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/ASPEN.mp3",
-    note: "Aspen · Rock y clásicos",
-  },
-  {
-    name: "Pop Latino & Éxitos en Español (Cadena Dial)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3",
-    note: "Cadena Dial · Pop latino",
-  },
-  {
-    name: "Cumbia, Cuarteto & Fiesta (FM Córdoba)",
-    url: "https://playerservices.streamtheworld.com/api/livestream-redirect/FMCORDOBA.mp3",
-    note: "FM Córdoba · Cumbia y cuarteto",
-  },
-  {
-    name: "Instrumental & Café Relajado",
-    url: "https://ice5.somafm.com/groovesalad-128-mp3",
-    note: "SomaFM · Chill y acústico",
-  },
-];
+import { stations } from "./stations";
 export function Radio() {
+
+
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [expanded, setExpanded] = useState(false);
