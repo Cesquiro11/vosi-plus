@@ -361,7 +361,6 @@ function Chats() {
     },
     onError: (_error, variables) => {
       qc.invalidateQueries({ queryKey: variables.kind === "room" ? ["room-messages"] : ["direct-messages"] });
-      toast.error("No se pudo eliminar el mensaje en Supabase.");
     },
   });
   const isConversation = active && ((roomsTab && allowed) || (!roomsTab && !!selectedPeer));

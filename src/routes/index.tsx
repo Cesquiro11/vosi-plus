@@ -510,7 +510,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
           width={700}
           height={320}
           bucket="avatars"
-          className="story-photo w-full max-h-[500px] object-contain rounded-xl bg-black/5"
+          className="w-full max-h-[500px] object-contain rounded-xl bg-black/5"
         />
       )}
       <footer className="story-footer">
