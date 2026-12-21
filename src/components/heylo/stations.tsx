@@ -10,9 +10,9 @@ export const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Cumbia, Cuarteto & Fiesta",
-    url: ["https:/", "stream.zeno.fm", "0r0xa792kwzuv"].join("/"),
-    note: "Fiesta y ritmo en español",
+    name: "Cumbia, Tropical & Fiesta (FM Pasión)",
+    url: ["https:/", "stream.zeno.fm", "8wv4d8g4344tv"].join("/"),
+    note: "FM Pasión · Cumbia y fiesta 24hs",
   },
   {
     name: "Instrumental & Café Relajado",

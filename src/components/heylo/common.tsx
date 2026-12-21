@@ -158,25 +158,27 @@ export function SafetyMenu({
   );
   const menuClass =
     'menu-panel left-auto right-0 sm:left-0 min-w-[175px] max-w-[calc(100vw-2rem)] z-50';
-  const mobileMenu = mobileCentered && open && typeof document !== 'undefined'
-    ? createPortal(
-        <div
-          className="chat-action-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/20"
-          role="presentation"
-          onClick={() => setOpen(false)}
-        >
+    const mobileMenu =
+    mobileCentered && open && typeof document !== 'undefined'
+      ? createPortal(
           <div
-            className="chat-action-panel w-[240px] max-w-[calc(100vw-2rem)] sm:w-48"
-            role="menu"
-            aria-label={`Acciones de ${name}`}
-            onClick={(event) => event.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            role="presentation"
+            onClick={() => setOpen(false)}
           >
-            {actions}
-          </div>
-        </div>,
-        document.body,
-      )
-    : null;
+            <div
+              className="w-[240px] max-w-[calc(100vw-2rem)] rounded-2xl border bg-white dark:bg-zinc-900 p-2 shadow-2xl flex flex-col gap-1 [&>button]:w-full [&>button]:flex [&>button]:items-center [&>button]:gap-2.5 [&>button]:px-3 [&>button]:py-2.5 [&>button]:rounded-xl [&>button]:text-left [&>button]:text-sm [&>button]:font-medium hover:[&>button]:bg-muted"
+              role="menu"
+              aria-label={`Acciones de ${name}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {actions}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
 
   return (
     <div className="safety-menu">
