@@ -10,9 +10,9 @@ export const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Cumbia, Tropical & Fiesta (FM Pasión)",
-    url: ["https:/", "stream.zeno.fm", "8wv4d8g4344tv"].join("/"),
-    note: "FM Pasión · Cumbia y fiesta 24hs",
+    name: "Cuarteto, Cumbia & Fiesta (Radio Popular)",
+  url: ["https:/", "streamtheworld.com", "api", "livestream-redirect", "RADIOPOPULARAAC.aac"].join("/"),
+  note: "Radio Popular · Cuarteto y fiesta 24hs",
   },
   {
     name: "Instrumental & Café Relajado",
