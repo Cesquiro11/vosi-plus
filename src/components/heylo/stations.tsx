@@ -10,9 +10,9 @@ export const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Cuarteto, Cumbia & Fiesta (Radio Popular)",
-  url: ["https:/", "streamtheworld.com", "api", "livestream-redirect", "RADIOPOPULARAAC.aac"].join("/"),
-  note: "Radio Popular · Cuarteto y fiesta 24hs",
+    name: "Cumbia, Cuarteto & Fiesta (Planeta Cumbia)",
+    url: ["https:/", "stream.zeno.fm", "yn65fsaurfhvv"].join("/"),
+    note: "Planeta Cumbia · Fiesta latina 24hs",
   },
   {
     name: "Instrumental & Café Relajado",
