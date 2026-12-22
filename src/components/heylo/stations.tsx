@@ -10,9 +10,9 @@ export const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "Cumbia, Cuarteto & Fiesta (Planeta Cumbia)",
-    url: ["https:/", "stream.zeno.fm", "yn65fsaurfhvv"].join("/"),
-    note: "Planeta Cumbia · Fiesta latina 24hs",
+    name: "La Retro 90.5 FM · Río Grande (La Radio Tropical)",
+    url: "https://streaming3.locucionar.com/proxy/laretrofm?mp=/stream",
+    note: "La Retro 90.5 · Cumbia y fiesta en vivo",
   },
   {
     name: "Instrumental & Café Relajado",
