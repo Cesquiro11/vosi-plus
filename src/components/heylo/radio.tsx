@@ -86,7 +86,7 @@ export function Radio() {
         }}
       />
       {expanded && (
-        <div className="radio-panel">
+        <div className="radio-panel fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 z-50 rounded-2xl border bg-background p-4 shadow-xl">
           <label>
             Tu compañía musical
             <select
