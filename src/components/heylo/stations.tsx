@@ -33,4 +33,5 @@ export const stations = [
     name: "FM La Isla 100.3 · Río Grande",
     url: "https://streaming2.locucionar.com/proxy/fmlaisla?mp=/stream",
     note: "FM La Isla · Música y programas locales",
-  },
+  }
+];
