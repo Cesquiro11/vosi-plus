@@ -19,7 +19,6 @@ export const stations = [
     url: ["https:/", "ice5.somafm.com", "groovesalad-128-mp3"].join("/"),
     note: "Groove Salad · Chill acústico",
   },
-];
   {
     name: "FM Fuego 90.1 · Río Grande",
     url: "https://media.siglocero.net:8004/stream",
