@@ -86,8 +86,8 @@ export function Radio() {
         }}
       />
       {expanded && (
-        <div style={{ position: "fixed", left: "12px", right: "12px", top: "68px", zIndex: 9999 }} className="sm:!left-auto sm:!right-6 sm:!w-80 rounded-2xl border bg-white dark:bg-zinc-900 p-4 shadow-2xl">
-          <label>
+       <div style={{ position: "fixed", left: "12px", right: "12px", top: "68px", zIndex: 9999 }} className="sm:!left-1/2 sm:!right-auto sm:!-translate-x-1/2 sm:!w-80 rounded-2xl border bg-white dark:bg-zinc-900 p-4 shadow-2xl">
+   <label>
             Tu compañía musical
             <select
               aria-label="Estación de radio"
