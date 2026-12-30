@@ -20,3 +20,18 @@ export const stations = [
     note: "Groove Salad · Chill acústico",
   },
 ];
+  {
+    name: "FM Fuego 90.1 · Río Grande",
+    url: "https://media.siglocero.net:8004/stream",
+    note: "FM Fuego · Clásicos y actualidad",
+  },
+  {
+    name: "Estación del Siglo 105.3 · Río Grande",
+    url: "https://argentina.shockmedia.com.ar/8016/stream",
+    note: "Estación del Siglo · Éxitos y compañía",
+  },
+  {
+    name: "FM La Isla 100.3 · Río Grande",
+    url: "https://streaming2.locucionar.com/proxy/fmlaisla?mp=/stream",
+    note: "FM La Isla · Música y programas locales",
+  },
