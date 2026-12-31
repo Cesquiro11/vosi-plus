@@ -485,7 +485,10 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
           </span>
         </div>
         <span
-          className={`story-tag tag-${story.tag === "Vivencias" ? "life" : story.tag === "Palabras de aliento" ? "kind" : "chat"}`}
+          <span
+  className={`story-tag tag-${story.tag === "Vivencias" ? "life" : story.tag === "Palabras de aliento" ? "encouragement" : "chat"}`}
+  style={{ flexBasis: "100%", width: "fit-content" }}
+>
         >
           {story.tag === "Vivencias"
             ? "🌱"
