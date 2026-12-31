@@ -471,7 +471,7 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
   return (
     <article className={`story-card card ${story.tag === "Frase Célebre / Positiva" ? "celebrated-quote-card" : ""}`}>
       {story.tag === "Frase Célebre / Positiva" && <span className="quote-mark" aria-hidden="true">“</span>}
-      <header className="story-header flex-wrap gap-2">
+      <header className="story-header" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
         <EffectiveIdentityAvatar identity={authorIdentity} name={author.name} size={45} />
         <div className="author-info">
           <strong className="flex flex-wrap items-center gap-1.5">
