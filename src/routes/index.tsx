@@ -471,10 +471,10 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
   return (
     <article className={`story-card card ${story.tag === "Frase Célebre / Positiva" ? "celebrated-quote-card" : ""}`}>
       {story.tag === "Frase Célebre / Positiva" && <span className="quote-mark" aria-hidden="true">“</span>}
-      <header className="story-header">
+      <header className="story-header flex-wrap gap-2">
         <EffectiveIdentityAvatar identity={authorIdentity} name={author.name} size={45} />
         <div className="author-info">
-          <strong>
+          <strong className="flex flex-wrap items-center gap-1.5">
             {author.name}
             {author.verified && <Verified />}
             {isFounder(story.user_id ?? undefined) && <span className="founder-badge">🏅 Miembro Fundador</span>}
