@@ -471,8 +471,8 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
   return (
     <article className={`story-card card ${story.tag === "Frase Célebre / Positiva" ? "celebrated-quote-card" : ""}`}>
       {story.tag === "Frase Célebre / Positiva" && <span className="quote-mark" aria-hidden="true">“</span>}
-      <header className="story-header" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-        <EffectiveIdentityAvatar identity={authorIdentity} name={author.name} size={45} />
+            <header className="story-header" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+        
         <div className="author-info">
           <strong className="flex flex-wrap items-center gap-1.5">
             {author.name}
@@ -484,25 +484,25 @@ function StoryCard({ story, data }: { story: Community["stories"][number]; data:
             {story.demo_profile_id ? "Hace " + (data.stories.indexOf(story) + 2) + " h" : "Recién"}
           </span>
         </div>
-        <span
-  className={`story-tag tag-${story.tag === "Vivencias" ? "life" : story.tag === "Palabras de aliento" ? "encouragement" : "chat"}`}
-  style={{ flexBasis: "100%", width: "fit-content" }}
->
-          {story.tag === "Vivencias"
-            ? "🌱"
-            : story.tag === "Palabras de aliento"
-              ? "☀️"
-              : story.tag === "Charla"
-                ? "☕"
-                : "🌿"}{" "}
-          {story.tag}
-        </span>
         <SafetyMenu
           targetId={author.id}
           name={author.name}
           onDelete={session?.user.id && story.user_id === session.user.id ? () => removeStory.mutate() : undefined}
         />
       </header>
+      <span
+        className={`story-tag tag-${story.tag === "Vivencias" ? "life" : story.tag === "Palabras de aliento" ? "encouragement" : "chat"}`}
+        style={{ position: "static", display: "inline-flex", width: "fit-content", marginBottom: "8px" }}
+      >
+        {story.tag === "Vivencias"
+          ? "🌱"
+          : story.tag === "Palabras de aliento"
+            ? "☀️"
+            : story.tag === "Charla"
+              ? "☕"
+              : "🌿"}{" "}
+        {story.tag}
+      </span>
       <p className="story-body">{story.body}</p>
       {story.image && (
         <SignedPhoto
