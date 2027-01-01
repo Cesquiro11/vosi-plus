@@ -164,12 +164,23 @@ function Feed() {
                 <Avatar key={p.id} person={p} size={25} />
               ))}
             </span>
-            <span>
-              Las mejores cosas empiezan con un <strong>hola.</strong>
-            </span>
-          </div>
+                      <span>
+            Las mejores cosas empiezan con un <strong>hola.</strong>
+          </span>
         </div>
-        <img
+        {!active && (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={openAuth}
+              className="primary-button px-5 py-3 text-sm font-semibold shadow-md"
+            >
+              Crear cuenta gratis · Miembro Fundador 🏅
+            </button>
+          </div>
+        )}
+      </div>
+
           className="banner-art"
           src={friendsPhoto}
           alt="Tres amigos compartiendo una charla"
