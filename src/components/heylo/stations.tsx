@@ -14,7 +14,6 @@ export const stations = [
     url: ["https:/", "playerservices.streamtheworld.com", "api", "livestream-redirect", "ASPEN.mp3"].join("/"),
     note: "Aspen · Rock y clásicos",
   },
-  
   {
     name: "Instrumental & Café Relajado",
     url: ["https:/", "ice5.somafm.com", "groovesalad-128-mp3"].join("/"),
