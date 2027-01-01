@@ -1,8 +1,7 @@
 export const stations = [
-  {
-    name: "Pop Latino & Éxitos en Español (Cadena Dial)",
-    url: ["https:/", "playerservices.streamtheworld.com", "api", "livestream-redirect", "CADENADIAL.mp3"].join("/"),
-    note: "Cadena Dial · Pop en español",
+  { name: "La Retro 90.5 FM · Río Grande (La Radio Tropical)",
+    url: "https://streaming3.locucionar.com/proxy/laretrofm?mp=/stream",
+    note: "La Retro 90.5 · Cumbia y fiesta en vivo",
   },
   {
     name: "Rock Nacional & Clásicos (Aspen 102.3)",
@@ -10,9 +9,9 @@ export const stations = [
     note: "Aspen · Rock y clásicos",
   },
   {
-    name: "La Retro 90.5 FM · Río Grande (La Radio Tropical)",
-    url: "https://streaming3.locucionar.com/proxy/laretrofm?mp=/stream",
-    note: "La Retro 90.5 · Cumbia y fiesta en vivo",
+    name: "Pop Latino & Éxitos en Español (Cadena Dial)",
+    url: ["https:/", "playerservices.streamtheworld.com", "api", "livestream-redirect", "CADENADIAL.mp3"].join("/"),
+    note: "Cadena Dial · Pop en español",
   },
   {
     name: "Instrumental & Café Relajado",
